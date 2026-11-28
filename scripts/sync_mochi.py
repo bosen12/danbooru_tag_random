@@ -46,7 +46,7 @@ SCRIPT_FILES = [
 LEXICON_FILES = [
     "merge_lexicon.py", "groups.py", "subgroups.py", "suggestion_tags.py", "more_tags.py", "focus_tags.py", "add_zh.py",
     "clothing_tags.py", "env_tags.py", "pose_tags.py", "quality_tags.py", "sync_20261101_tags.py", "sync_20261126_tags.py", "sync_20261127_tags.py",
-    "characters.json", "character_series.json", "alt_names.json",
+    "characters.json", "character_series.json", "alt_names.json", "implies_review.json",
     "export_lexicon_xlsx.py", "verify_danbooru_tags.mjs",
 ]
 TEST_FILES = {

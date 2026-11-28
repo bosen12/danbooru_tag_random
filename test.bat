@@ -84,6 +84,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == quiet implies ==
+call node scripts\test_quiet_implies.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == draw invariants ==
 call node scripts\test_block_shards.mjs scripts\audit_draw_invariants.mjs
 if errorlevel 1 (
