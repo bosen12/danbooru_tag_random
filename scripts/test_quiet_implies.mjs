@@ -57,8 +57,13 @@ const draw = (lex, pins, seed, opts) => drawOne(lex, s, pins, new Set(), mulberr
 const words = (d) => d.positive.split(", ");
 
 {
+  // 2026-11-29 專案主「性交可以不跟」：不出字的附帶不進合成池，抽的時候引擎照樣放進規則。
   const pins = pinAll(fl, ["fellatio"]);
-  ok("機制：釘口交，池裡照樣有性交（附帶照留）", pins.has("sex"));
+  ok("合成池：釘口交，性交不跟進池子", !pins.has("sex") && pins.has("fellatio"), [...pins].join(", "));
+  ok("合成池：自己先釘了性交再釘口交，性交留著", pinAll(fl, ["sex", "fellatio"]).has("sex"));
+  ok("合成池：別張牌照常附帶性交（陰道插入）就照樣跟", pinAll(fl, ["vaginal"]).has("sex"));
+  const st = pinAll(fl, ["standing", "cowgirl position"]);
+  ok("合成池：騎乘位的坐著不跟進，但先釘的站著照樣讓位", !st.has("sitting") && !st.has("standing") && st.has("cowgirl position"), [...st].join(", "));
   const d = draw(fl, pins, 5, { trace: true });
   ok("機制：性交沒寫進提示詞", !words(d).includes("sex"), d.positive);
   ok("機制：回傳 quiet 列出性交", (d.quiet || []).includes("sex"), JSON.stringify(d.quiet));
@@ -114,7 +119,7 @@ const words = (d) => d.positive.split(", ");
   for (const [i, r] of quietRows.entries()) {
     if (i % 7) continue; // 抽樣，約七分之一
     const pins = pinAll(lex, [r.child]);
-    if (!pins.has(r.child) || !pins.has(r.parent)) continue;
+    if (!pins.has(r.child)) continue;
     const d = draw(lex, pins, 4000 + i);
     tried += 1;
     const w = new Set(words(d));
