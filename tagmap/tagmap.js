@@ -652,6 +652,13 @@ function setupSearch() {
   });
 }
 
+/** 網址沒指定牌：每次隨機一張。只挑 Danbooru 上至少 12 張相關牌的（不會一開場四周空空的）。 */
+function randomStart() {
+  const pool = data._links.tags.filter((t, i) => visible(t) && (data._links.links[i]?.length || 0) >= 12 * 4);
+  const list = pool.length ? pool : searchList.map((h) => h.tag);
+  return list[Math.floor(Math.random() * list.length)];
+}
+
 async function boot() {
   const [lexData, linkData] = await Promise.all([
     fetch("lexicon.json").then((r) => r.json()),
@@ -670,8 +677,8 @@ async function boot() {
   });
   $("#loading").remove();
   setupSearch();
-  const start = decodeURIComponent(location.hash.slice(1)) || "beret";
-  go(visible(start) ? start : "beret", null, false);
+  const asked = decodeURIComponent(location.hash.slice(1));
+  go(visible(asked) ? asked : randomStart(), null, false);
   history.replaceState({ tag: center }, "", "#" + encodeURIComponent(center));
   addEventListener("popstate", (e) => { const t = e.state?.tag || decodeURIComponent(location.hash.slice(1)); if (t) go(t, null, false); });
   let rt;
