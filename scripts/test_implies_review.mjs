@@ -211,6 +211,35 @@ for (const pair of [["full nelson", "standing"], ["cowgirl position", "sitting"]
   ok("室內室外都行的場地都有 outShare", review.filter((r) => r.label === "free").every((r) => typeof byTag.get(r.child)?.outShare === "number"));
 }
 
+// ---------- GPT Sol 第二輪審查（2026-11-29）抓到的，修好後鎖住
+{
+  const sc = { ...defaultSettings(data), girl: true, boy: false, heats: ["sex"], eras: ["modern"], sceneMode: "normal", lockScene: true };
+  // 1) 做菜換廚房：保住使用者要的室內空間，廚房也要進得來（同一側的 indoors 不算衝突，也不換掉它）。
+  for (const [name, extra, seed] of [["補相關牌", { relatedFill: { on: true, dots: 2, max: 3, tags: ["interior"] } }, 430000], ["必抽室內外", { mustDraw: { "env:inout": 1 } }, 2]]) {
+    const w = words(drawOne(lex, { ...sc, ...extra }, pinAll(["cooking"]), new Set(), mulberry32(seed), seed));
+    ok(`${name}＋鎖場景做菜：做菜、廚房、室內空間三張都在`, w.has("cooking") && w.has("kitchen") && w.has("interior"), [...w].filter((t) => ["cooking", "kitchen", "interior", "indoors", "ryokan"].includes(t)).join(","));
+  }
+  // 2) 保留格的反向檢查看整格，不看最後一張；補相關牌、必抽是使用者要的，不受保留格擋。
+  const got = (order) => {
+    const pins = order.reduce((p, t) => applyPin(lex, p, new Set(), t, { keepMutex: true }).pinned, new Set());
+    return words(draw(pins, 42, { pinMutex: false, relatedFill: { on: true, dots: 2, max: 3, tags: ["face in pillow"] } })).has("face in pillow");
+  };
+  ok("互斥關、兩張都釘：補相關牌的結果跟釘的順序無關", got(["standing", "on stomach"]) === got(["on stomach", "standing"]));
+  const uw = drawOne(lex, { ...s, mustDraw: { "env:inout": 1 } }, pinAll(["underwater"]), new Set(), mulberry32(42), 42);
+  ok("必抽不受保留格擋：水下＋必抽室內外照樣抽到", (uw.mustReport || []).every((m) => m.got >= m.want), JSON.stringify(uw.mustReport));
+  // 3) 互斥關掉時附帶不讓路（本來就不擠掉任何牌）。
+  const keep = ["ponytail", "drill ponytail"].reduce((p, t) => applyPin(lex, p, new Set(), t, { keepMutex: true }).pinned, new Set());
+  ok("互斥關：馬尾＋鑽捲馬尾，鑽頭捲照樣帶進來", keep.has("drill hair") && keep.has("ponytail"), [...keep].join(", "));
+  // 4) 親戚不是父子：只影響使用者釘的牌，引擎驗附帶、收尾不看。
+  ok("親戚不算父子（引擎層）", !(byTag.get("bowing")?.implies || []).includes("standing") && (byTag.get("bowing")?.kin || []).includes("standing") && !contradictions(lex, ["bowing", "standing"]).length);
+  // 5) 衝突提示也認 interior。
+  ok("衝突提示：室內空間＋落葉", contradictions(lex, ["interior", "falling leaves"]).length > 0);
+  // 6) 太空船內部不帶太空船、也不繞回太空；泳池可以是室內（先釘室內不被換掉）。
+  ok("太空船內部只有自己", [...pinAll(["spacecraft interior"])].join(",") === "spacecraft interior", [...pinAll(["spacecraft interior"])].join(", "));
+  ok("先釘室內再釘泳池，室內留著（室內泳池）", pinAll(["interior", "pool"]).has("interior"));
+  ok("泳池照比例：多半室外", typeof byTag.get("pool")?.outShare === "number" && byTag.get("pool").outShare > 0.5);
+}
+
 if (failed) {
   console.error(`\n${failed} failed`);
   process.exit(1);
