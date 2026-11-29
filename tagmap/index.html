@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>牌系 · 關係圖</title>
+    <link rel="preload" href="lexicon.json" as="fetch" crossorigin />
+    <link rel="preload" href="tag_links.json" as="fetch" crossorigin />
+    <link rel="modulepreload" href="engine.js" />
+    <link rel="stylesheet" href="tagmap.css" />
+  </head>
+  <body>
+    <div class="grain" aria-hidden="true"></div>
+    <header class="top">
+      <div class="brand">
+        <span class="seal" aria-hidden="true">系</span>
+        <div>
+          <h1>牌系</h1>
+          <p>一張牌在詞庫規則、引擎、Danbooru 上跟誰有關</p>
+        </div>
+      </div>
+      <div class="search">
+        <input id="q" type="search" placeholder="找一張牌（中文或 tag，按 / 聚焦）" autocomplete="off" spellcheck="false" />
+        <ul id="suggest" role="listbox" hidden></ul>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="stage" id="stage" aria-label="關係圖">
+        <svg id="edges" aria-hidden="true">
+          <defs>
+            <marker id="arrow-out" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" />
+            </marker>
+            <marker id="arrow-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0 0 L10 5 L0 10 z" />
+            </marker>
+          </defs>
+          <g id="edge-layer"></g>
+        </svg>
+        <div id="sector-labels"></div>
+        <div id="nodes"></div>
+        <div class="loading" id="loading">磨墨中…</div>
+      </section>
+
+      <aside class="panel" id="panel">
+        <div id="info"></div>
+        <div id="detail" class="detail" hidden></div>
+        <div id="more" class="more" hidden></div>
+        <dl class="legend">
+          <div><dt><i class="ln ln-implies"></i></dt><dd>附帶：釘這張就一起寫出那張</dd></div>
+          <div><dt><i class="ln ln-kin"></i></dt><dd>親戚：是一種／同一件事，一起釘不互擠</dd></div>
+          <div><dt><i class="ln ln-mutex"></i></dt><dd>同格互斥：一起釘，後釘的擠掉先釘的</dd></div>
+          <div><dt><i class="ln ln-cos"></i></dt><dd>Danbooru 常一起標，規則沒寫（越粗 cos 越高）</dd></div>
+          <div><dt><b class="chip-demo">62%</b></dt><dd>這張的圖裡，也標了那張的比例</dd></div>
+        </dl>
+      </aside>
+    </main>
+
+    <nav class="trail" id="trail" aria-label="走過的牌"></nav>
+    <script type="module" src="tagmap.js"></script>
+  </body>
+</html>

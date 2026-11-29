@@ -1,0 +1,684 @@
+// 牌系：一張牌放中間，四周是它在規則、引擎、Danbooru 上的關係。只讀，不打任何 API。
+// 規則（附帶、互斥）直接用 engine.js 算，跟抽牌時一模一樣；Danbooru 的數字來自 tag_links.json
+// （scripts/build_tag_map.py 從全站資料算）。永遠不抽的字和禁用角色一律不顯示。
+import { indexLexicon, mutexSiblings, applyPin } from "./engine.js";
+import { HARD_BANNED, artFile, cardSuit } from "./card-art.js";
+
+const $ = (s) => document.querySelector(s);
+const stage = $("#stage");
+const nodesEl = $("#nodes");
+const edgeLayer = $("#edge-layer");
+const labelsEl = $("#sector-labels");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const SECTORS = {
+  up: { label: "上位 · 它帶出的、它是一種的", from: -135, to: -45, cap: 10 },
+  down: { label: "下位 · 帶出它的、是它的一種的", from: 45, to: 135, cap: 12 },
+  mutex: { label: "同格互斥", side: -1, cap: 24 },
+  cos: { label: "Danbooru 常一起標", side: 1, cap: 24 },
+};
+
+let data, lex, links, tagIndex, banned, center = null;
+const trail = [];
+
+function visible(tag) {
+  return !!tag && !banned.has(tag) && lex.byTag.has(tag);
+}
+
+function zhOf(tag) {
+  return lex.byTag.get(tag)?.zh || data.zh?.[tag] || tag;
+}
+
+/** 兩張牌的 Danbooru 數字：{cos, ab: P(b|a), ba: P(a|b)}；兩邊清單都沒有就 null（多半是 < 2% 或不在前幾名）。 */
+function pair(a, b) {
+  const ia = tagIndex.get(a), ib = tagIndex.get(b);
+  if (ia == null || ib == null) return null;
+  const la = links.get(ia);
+  if (la && la.has(ib)) return la.get(ib);
+  const lb = links.get(ib);
+  if (lb && lb.has(ia)) {
+    const r = lb.get(ia);
+    return { cos: r.cos, ab: r.ba, ba: r.ab };
+  }
+  return null;
+}
+
+function posts(tag) {
+  const i = tagIndex.get(tag);
+  return i == null ? -1 : data._links.posts[i];
+}
+
+/** 中間這張的四個方位。 */
+function relations(tag) {
+  const it = lex.byTag.get(tag);
+  const seen = new Set([tag]);
+  const take = (list, rel) => list.filter((t) => visible(t) && !seen.has(t)).map((t) => (seen.add(t), { tag: t, rel }));
+  const up = [
+    ...take(it.implies || [], "implies"),
+    ...take(it.bind || [], "bind"),
+    ...take(it.kin || [], "kin"),
+  ];
+  const carriers = [], kinKids = [];
+  for (const x of data.tags) {
+    if (x.tag === tag || !visible(x.tag)) continue;
+    if ((x.implies || []).includes(tag) || (x.bind || []).includes(tag)) carriers.push(x.tag);
+    else if ((x.kin || []).includes(tag)) kinKids.push(x.tag);
+  }
+  const byShare = (a, b) => (pair(tag, b)?.ba ?? -1) - (pair(tag, a)?.ba ?? -1) || posts(b) - posts(a);
+  const down = [...take(carriers.sort(byShare), "implies"), ...take(kinKids.sort(byShare), "kin")];
+  // 同格互斥：照「兩邊常一起標」排在前面，規則跟資料打架的最先看到。
+  const mx = mutexSiblings(lex, tag).filter(visible);
+  const co = (t) => { const p = pair(tag, t); return p ? Math.max(p.ab, p.ba) : -1; };
+  mx.sort((a, b) => co(b) - co(a) || posts(b) - posts(a));
+  const mutex = take(mx, "mutex");
+  const ti = tagIndex.get(tag);
+  const rel = [...(links.get(ti) || new Map()).entries()]
+    .map(([j, r]) => ({ t: data._links.tags[j], r }))
+    .filter(({ t }) => visible(t) && !seen.has(t))
+    .sort((a, b) => b.r.cos - a.r.cos);
+  const cos = take(rel.map((x) => x.t), "cos");
+  return { up, down, mutex, cos };
+}
+
+/* ---------- 版面：每個方位沿著橢圓一圈一圈往外排 ---------- */
+
+const NODE_W = 92, NODE_H = 132, GAP = 14;
+
+function layout(groups, W, H) {
+  const cx = W / 2, cy = H / 2;
+  const rx0 = Math.min(W * 0.27, 360), ry0 = Math.min(H * 0.3, 250);
+  const out = [];
+  const overflow = {};
+  // 已經佔用的地方：中間那張（牌＋字），之後每放一張就加進來，任何兩張都不重疊。
+  const taken = [{ x: cx, y: cy, w: 196 + GAP * 2, h: 300 + GAP * 2 }];
+  for (const [key, list] of Object.entries(groups)) {
+    const sec = SECTORS[key];
+    let rest = list.slice(0, sec.cap);
+    overflow[key] = list.length - rest.length;
+    if (sec.side) {
+      // 左右兩邊空間是長方形：一欄一欄往外排，單雙欄錯開半格，看起來不像表格
+      const pts = sideSlots(cx, cy, sec.side, W, H, taken);
+      const n = Math.min(rest.length, pts.length);
+      for (let i = 0; i < n; i++) {
+        const p = pts[i];
+        out.push({ ...rest[i], key, x: p.x, y: p.y, ring: p.col });
+        taken.push({ x: p.x, y: p.y, w: NODE_W + GAP, h: NODE_H + GAP });
+      }
+      overflow[key] += rest.length - n;
+      continue;
+    }
+    let ring = 0;
+    while (rest.length && ring < 5) {
+      const k = 1 + ring * 0.36;
+      const pts = arcSlots(cx, cy, rx0 * k, ry0 * k, sec.from, sec.to, W, H, taken);
+      const n = Math.min(rest.length, pts.length);
+      if (n) {
+        // 這一圈放 n 張，平均分在可用的位置上（從中間往兩邊）
+        const step = pts.length / n;
+        for (let i = 0; i < n; i++) {
+          const p = pts[Math.floor(i * step + step / 2)];
+          out.push({ ...rest[i], key, x: p.x, y: p.y, ring });
+          taken.push({ x: p.x, y: p.y, w: NODE_W + GAP, h: NODE_H + GAP });
+        }
+        rest = rest.slice(n);
+      }
+      ring++;
+    }
+    overflow[key] += rest.length;
+  }
+  return { cx, cy, nodes: out, overflow };
+}
+
+/** 左（side=-1）或右（side=1）邊：從中間那張旁邊開始，一欄一欄往外，每欄從中線往上下長。 */
+function sideSlots(cx, cy, side, W, H, taken) {
+  const pts = [];
+  const pad = 10, band = 34;
+  const hit = (x, y, r) => Math.abs(x - r.x) * 2 < NODE_W + r.w && Math.abs(y - r.y) * 2 < NODE_H + r.h;
+  const stepX = NODE_W + GAP + 6, stepY = NODE_H + GAP;
+  for (let col = 0; col < 12; col++) {
+    const x = cx + side * (98 + GAP * 3 + NODE_W / 2 + col * stepX);
+    if (x - NODE_W / 2 < pad || x + NODE_W / 2 > W - pad) break;
+    const shift = col % 2 ? stepY / 2 : 0;
+    const ys = [];
+    for (let k = 0; k < 12; k++) {
+      ys.push(cy + shift + k * stepY);
+      if (k) ys.push(cy + shift - k * stepY);
+    }
+    for (const y of ys.sort((a, b) => Math.abs(a - cy) - Math.abs(b - cy))) {
+      if (y - NODE_H / 2 < band || y + NODE_H / 2 > H - band) continue;
+      if (taken.some((r) => hit(x, y, r))) continue;
+      pts.push({ x, y, col });
+    }
+  }
+  return pts;
+}
+
+/** 一段橢圓弧上，彼此間距夠、整張牌放得進畫面的位置。 */
+function arcSlots(cx, cy, rx, ry, from, to, W, H, taken) {
+  const pts = [];
+  const samples = 480;
+  const pad = 10, band = 34; // 上下留一條給方位標題
+  const hit = (x, y, r) => Math.abs(x - r.x) * 2 < NODE_W + r.w && Math.abs(y - r.y) * 2 < NODE_H + r.h;
+  for (let s = 0; s <= samples; s++) {
+    const a = ((from + (to - from) * (s / samples)) * Math.PI) / 180;
+    const x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a);
+    if (x - NODE_W / 2 < pad || x + NODE_W / 2 > W - pad || y - NODE_H / 2 < band || y + NODE_H / 2 > H - band) continue;
+    if (taken.some((r) => hit(x, y, r))) continue;
+    if (pts.some((p) => hit(x, y, { x: p.x, y: p.y, w: NODE_W + GAP, h: NODE_H + GAP }))) continue;
+    pts.push({ x, y });
+  }
+  return pts;
+}
+
+/* ---------- 畫 ---------- */
+
+function art(tag, cls) {
+  const img = new Image();
+  img.className = cls;
+  img.alt = "";
+  img.decoding = "async";
+  img.loading = "lazy";
+  img.src = "cards/thumb/" + artFile(tag);
+  img.onerror = () => {
+    const f = document.createElement("span");
+    f.className = cls + " art-none";
+    f.textContent = zhOf(tag).slice(0, 2);
+    img.replaceWith(f);
+  };
+  return img;
+}
+
+function suitVar(tag) {
+  const s = cardSuit(lex.byTag.get(tag));
+  return s ? `var(--suit-${s})` : "var(--color-muted)";
+}
+
+function pct(x) {
+  if (x == null || x < 0) return "—";
+  const v = x / 10;
+  return v >= 10 ? Math.round(v) + "%" : v.toFixed(1).replace(/\.0$/, "") + "%";
+}
+
+function nodeEl(n) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = `node rel-${n.rel} sec-${n.key}`;
+  el.style.setProperty("--suit", suitVar(n.tag));
+  el.dataset.tag = n.tag;
+  el.appendChild(art(n.tag, "art"));
+  const p = pair(center, n.tag);
+  if (p) {
+    const b = document.createElement("b");
+    b.className = "share";
+    b.textContent = pct(p.ab);
+    if (n.rel === "mutex" && Math.max(p.ab, p.ba) >= 100) b.classList.add("hot");
+    el.appendChild(b);
+  }
+  if (n.rel === "mutex" && lineage(center, n.tag)) {
+    // 隔代父子：規則上是同一條附帶鏈，引擎卻當同格互斥（只認直接父子）
+    const g = document.createElement("i");
+    g.className = "gen";
+    g.textContent = "隔代";
+    el.appendChild(g);
+  }
+  const zh = document.createElement("span");
+  zh.className = "zh";
+  zh.textContent = zhOf(n.tag);
+  const en = document.createElement("span");
+  en.className = "en";
+  en.textContent = n.tag;
+  el.append(zh, en);
+  el.addEventListener("mouseenter", () => showDetail(n));
+  el.addEventListener("focus", () => showDetail(n));
+  el.addEventListener("click", () => go(n.tag, el));
+  return el;
+}
+
+function centerEl(tag) {
+  const el = document.createElement("div");
+  el.className = "center-card";
+  el.style.setProperty("--suit", suitVar(tag));
+  el.appendChild(art(tag, "art"));
+  const it = lex.byTag.get(tag);
+  const zh = document.createElement("strong");
+  zh.textContent = zhOf(tag);
+  const en = document.createElement("span");
+  en.className = "en";
+  en.textContent = tag;
+  el.append(zh, en);
+  if (it.blocks && it.blocks.length) {
+    const r = document.createElement("span");
+    r.className = "blocks";
+    r.textContent = "保留格 " + it.blocks.join("、");
+    el.appendChild(r);
+  }
+  return el;
+}
+
+function edgePath(cx, cy, x, y, key) {
+  // 從中間那張的邊緣出發，微微彎向外側
+  const dx = x - cx, dy = y - cy;
+  const len = Math.hypot(dx, dy) || 1;
+  const sx = cx + (dx / len) * 96, sy = cy + (dy / len) * 126;
+  const ex = x - (dx / len) * 50, ey = y - (dy / len) * 70;
+  const bend = key === "cos" || key === "mutex" ? 0.12 : 0.08;
+  const mx = (sx + ex) / 2 - dy * bend, my = (sy + ey) / 2 + dx * bend;
+  return { d: `M${sx.toFixed(1)} ${sy.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, sx, sy, ex, ey };
+}
+
+function drawEdges(L, delay) {
+  edgeLayer.replaceChildren();
+  const NS = "http://www.w3.org/2000/svg";
+  L.nodes.forEach((n, i) => {
+    const { d } = edgePath(L.cx, L.cy, n.x, n.y, n.key);
+    const p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d);
+    p.setAttribute("class", `edge rel-${n.rel} sec-${n.key}`);
+    p.dataset.tag = n.tag;
+    if (n.rel === "implies" || n.rel === "bind") {
+      // 上位：中間 → 它；下位：它 → 中間（箭頭都指向「被帶出來的」）
+      if (n.key === "up") p.setAttribute("marker-end", "url(#arrow-out)");
+      else p.setAttribute("marker-start", "url(#arrow-in)");
+    }
+    if (n.key === "cos") {
+      const c = pair(center, n.tag)?.cos || 0;
+      p.style.strokeWidth = (0.8 + Math.sqrt(c / 1000) * 7).toFixed(2);
+    }
+    edgeLayer.appendChild(p);
+    if (!reduced) {
+      const len = p.getTotalLength();
+      p.style.strokeDasharray = n.rel === "kin" ? "" : `${len}`;
+      if (n.rel !== "kin") {
+        p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], {
+          duration: 620, delay: delay + i * 14, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards",
+        }).finished.then(() => { p.style.strokeDasharray = ""; }, () => {});
+      } else {
+        p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: delay + i * 14, fill: "backwards" });
+      }
+    }
+  });
+}
+
+function drawLabels(L, W, H) {
+  labelsEl.replaceChildren();
+  for (const [key, sec] of Object.entries(SECTORS)) {
+    const count = L.nodes.filter((n) => n.key === key).length + (L.overflow[key] || 0);
+    if (!count) continue;
+    const el = document.createElement("div");
+    el.className = `sector-label sec-${key}`;
+    // 固定在四個邊：上位在上、下位在下、互斥在左上、Danbooru 在右上
+    const pos = { up: [W / 2, 17], down: [W / 2, H - 17], mutex: [16, 17], cos: [W - 16, 17] }[key];
+    el.style.left = pos[0] + "px";
+    el.style.top = pos[1] + "px";
+    const t = document.createElement("span");
+    t.textContent = sec.label;
+    const c = document.createElement("em");
+    c.textContent = count;
+    el.append(t, c);
+    if (L.overflow[key]) {
+      const more = document.createElement("button");
+      more.type = "button";
+      more.textContent = `+${L.overflow[key]} 張`;
+      more.addEventListener("click", () => showMore(key));
+      el.appendChild(more);
+    }
+    labelsEl.appendChild(el);
+  }
+}
+
+let current = null; // { L, groups }
+
+function render(tag, fromEl) {
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const groups = relations(tag);
+  const L = layout(groups, W, H);
+  current = { L, groups, tag };
+  const old = [...nodesEl.children];
+  const fromRect = fromEl ? fromEl.getBoundingClientRect() : null;
+  const stageRect = stage.getBoundingClientRect();
+
+  // 舊的散開淡出
+  for (const el of old) {
+    if (reduced || el === fromEl) { el.remove(); continue; }
+    el.style.pointerEvents = "none";
+    el.style.zIndex = "1";
+    el.animate([{ opacity: 1 }, { opacity: 0, scale: 0.84, filter: "blur(6px)" }],
+      { duration: 360, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards" })
+      .finished.then(() => el.remove(), () => el.remove());
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = "center-wrap";
+  wrap.style.left = L.cx + "px";
+  wrap.style.top = L.cy + "px";
+  wrap.appendChild(centerEl(tag));
+  nodesEl.appendChild(wrap);
+  const base = old.length && !reduced ? 260 : 0;
+  if (!reduced) {
+    if (fromRect) {
+      // 點的那張飛到中間、放大
+      const fx = fromRect.left + fromRect.width / 2 - stageRect.left - L.cx;
+      const fy = fromRect.top + fromRect.height / 2 - stageRect.top - L.cy;
+      wrap.animate([{ transform: `translate(${fx}px, ${fy}px) scale(.42)`, opacity: 0.6 }, { transform: "translate(0,0) scale(1)", opacity: 1 }],
+        { duration: 640, easing: "cubic-bezier(.16,.84,.24,1)", fill: "backwards" });
+    } else {
+      wrap.animate([{ transform: "scale(.9)", opacity: 0, filter: "blur(8px)" }, { transform: "scale(1)", opacity: 1, filter: "blur(0)" }],
+        { duration: 700, easing: "cubic-bezier(.16,.84,.24,1)", fill: "backwards" });
+    }
+  }
+
+  L.nodes.forEach((n, i) => {
+    const el = nodeEl(n);
+    el.style.left = n.x + "px";
+    el.style.top = n.y + "px";
+    nodesEl.appendChild(el);
+    if (!reduced) {
+      const dx = L.cx - n.x, dy = L.cy - n.y;
+      el.animate([{ transform: `translate(calc(-50% + ${dx * 0.55}px), calc(-50% + ${dy * 0.55}px)) scale(.6)`, opacity: 0 },
+        { transform: "translate(-50%, -50%) scale(1)", opacity: 1 }],
+      { duration: 640, delay: base + 60 + i * 16, easing: "cubic-bezier(.16,.84,.24,1)", fill: "backwards" });
+    }
+  });
+  drawEdges(L, base + 140);
+  drawLabels(L, W, H);
+  showInfo(tag);
+  hideDetail();
+  $("#more").hidden = true;
+}
+
+/* ---------- 側欄 ---------- */
+
+function row(dl, k, v) {
+  if (v == null || v === "" || (Array.isArray(v) && !v.length)) return;
+  const d = document.createElement("div");
+  const dt = document.createElement("dt");
+  dt.textContent = k;
+  const dd = document.createElement("dd");
+  dd.textContent = Array.isArray(v) ? v.join("、") : String(v);
+  d.append(dt, dd);
+  dl.appendChild(d);
+}
+
+function showInfo(tag) {
+  const it = lex.byTag.get(tag);
+  const box = $("#info");
+  box.replaceChildren();
+  const h = document.createElement("h2");
+  h.textContent = zhOf(tag);
+  const en = document.createElement("p");
+  en.className = "en";
+  en.textContent = tag;
+  const dl = document.createElement("dl");
+  dl.className = "facts";
+  row(dl, "區塊", `${it.section} · ${data.groupZh?.[it.group] || it.group}`);
+  row(dl, "互斥格", it._mx || [it.mutex].filter(Boolean));
+  row(dl, "保留格", it.blocks);
+  row(dl, "時代", it.era);
+  row(dl, "尺度", it.heat);
+  row(dl, "限定", it.gate !== "any" ? it.gate : null);
+  row(dl, "層", it.layer !== "normal" ? it.layer : null);
+  const n = posts(tag);
+  row(dl, "Danbooru", n >= 0 ? n.toLocaleString() + " 張圖" : "資料集對不上");
+  box.append(h, en, dl);
+}
+
+const chains = new Map();
+/** 這張一路帶出的牌（implies、bind 照著走到底，不含親戚）。 */
+function chainOf(tag) {
+  if (chains.has(tag)) return chains.get(tag);
+  const out = new Set();
+  const q = [tag];
+  while (q.length) {
+    const it = lex.byTag.get(q.pop());
+    for (const d of [...(it?.implies || []), ...(it?.bind || [])]) if (!out.has(d)) { out.add(d); q.push(d); }
+  }
+  chains.set(tag, out);
+  return out;
+}
+
+/** a、b 在同一條附帶鏈上（隔幾代都算）就回那條路，例如 ["pom pom beanie", "beanie", "hat"]。 */
+function lineage(a, b) {
+  const path = (from, to) => {
+    const prev = new Map([[from, null]]);
+    const q = [from];
+    while (q.length) {
+      const t = q.shift();
+      if (t === to) {
+        const out = [];
+        for (let x = to; x != null; x = prev.get(x)) out.unshift(x);
+        return out;
+      }
+      const it = lex.byTag.get(t);
+      for (const d of [...(it?.implies || []), ...(it?.bind || [])]) if (!prev.has(d)) { prev.set(d, t); q.push(d); }
+    }
+    return null;
+  };
+  return path(a, b) || path(b, a);
+}
+
+function pinResult(a, b) {
+  let p = new Set();
+  p = applyPin(lex, p, new Set(), a).pinned;
+  p = applyPin(lex, p, new Set(), b).pinned;
+  return p;
+}
+
+const REL_TEXT = {
+  implies: "附帶",
+  bind: "綁定",
+  kin: "親戚",
+  mutex: "同格互斥",
+  cos: "Danbooru 常一起標（規則沒寫）",
+};
+
+function showDetail(n) {
+  const box = $("#detail");
+  box.hidden = false;
+  box.replaceChildren();
+  for (const p of edgeLayer.children) p.classList.toggle("lit", p.dataset.tag === n.tag);
+  for (const el of nodesEl.querySelectorAll(".node")) el.classList.toggle("lit", el.dataset.tag === n.tag);
+  const h = document.createElement("h3");
+  const dir = n.key === "up" ? `${zhOf(center)} → ${zhOf(n.tag)}` : n.key === "down" ? `${zhOf(n.tag)} → ${zhOf(center)}` : `${zhOf(center)} ↔ ${zhOf(n.tag)}`;
+  h.textContent = `${REL_TEXT[n.rel]}　${dir}`;
+  box.appendChild(h);
+  const line = n.rel === "mutex" && lineage(center, n.tag);
+  if (line) {
+    const s = document.createElement("p");
+    s.className = "hint gen-hint";
+    s.textContent = `隔代附帶：${line.map(zhOf).join(" → ")}。引擎只把直接父子當同一件事，隔代的仍算同格互斥。`;
+    box.appendChild(s);
+  }
+  const p = pair(center, n.tag);
+  const nums = document.createElement("div");
+  nums.className = "nums";
+  const cell = (k, v, hint) => {
+    const d = document.createElement("div");
+    const b = document.createElement("b");
+    b.textContent = v;
+    const s = document.createElement("span");
+    s.textContent = k;
+    d.title = hint;
+    d.append(b, s);
+    nums.appendChild(d);
+  };
+  cell("cos", p ? (p.cos / 1000).toFixed(3) : "—", "同時標兩張的圖 ÷ √(兩張各自的圖數相乘)");
+  cell(`有「${zhOf(center)}」的圖也有「${zhOf(n.tag)}」`, p ? pct(p.ab) : "—", "P(那張 | 這張)");
+  cell(`有「${zhOf(n.tag)}」的圖也有「${zhOf(center)}」`, p ? pct(p.ba) : "—", "P(這張 | 那張)");
+  box.appendChild(nums);
+  if (!p) {
+    const s = document.createElement("p");
+    s.className = "hint";
+    s.textContent = "兩邊同標不到 2%，或資料集對不上。";
+    box.appendChild(s);
+  }
+  // 引擎實測：兩種順序一起釘
+  const test = document.createElement("div");
+  test.className = "pin-test";
+  const cap = document.createElement("h4");
+  cap.textContent = "一起釘（引擎實測）";
+  test.appendChild(cap);
+  for (const [a, b] of [[center, n.tag], [n.tag, center]]) {
+    const got = pinResult(a, b);
+    const line = document.createElement("p");
+    // 不在釘選裡、但被留下的牌一路帶出來（帽子被毛球毛帽 → 毛帽 → 帽子帶出）：照樣寫出，不算擠掉
+    const carriedBy = (t) => [...got].find((g) => g !== t && chainOf(g).has(t));
+    const lost = [a, b].filter((t) => !got.has(t) && !carriedBy(t));
+    const folded = [a, b].filter((t) => !got.has(t) && carriedBy(t));
+    line.className = lost.length ? "bad" : folded.length ? "fold" : "good";
+    const order = document.createElement("span");
+    order.className = "order";
+    order.textContent = `先 ${zhOf(a)}，再 ${zhOf(b)}`;
+    const res = document.createElement("span");
+    res.className = "res";
+    const extra = [...got].filter((t) => t !== a && t !== b && visible(t));
+    res.textContent = lost.length
+      ? `${lost.map(zhOf).join("、")} 被擠掉，提示詞裡不會有`
+      : folded.length
+        ? folded.map((t) => `${zhOf(t)} 不算釘選，但由 ${zhOf(carriedBy(t))} 帶出，照樣寫出`).join("；")
+        : "兩張都留著" + (extra.length ? `，另外帶出 ${extra.map(zhOf).join("、")}` : "");
+    line.append(order, res);
+    test.appendChild(line);
+  }
+  box.appendChild(test);
+}
+
+function hideDetail() {
+  $("#detail").hidden = true;
+}
+
+function showMore(key) {
+  const box = $("#more");
+  box.hidden = false;
+  box.replaceChildren();
+  const h = document.createElement("h3");
+  h.textContent = SECTORS[key].label + "（全部）";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "close";
+  close.textContent = "收起";
+  close.addEventListener("click", () => (box.hidden = true));
+  h.appendChild(close);
+  box.appendChild(h);
+  const ul = document.createElement("ul");
+  for (const n of current.groups[key]) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    const p = pair(center, n.tag);
+    b.innerHTML = "";
+    const z = document.createElement("span");
+    z.textContent = zhOf(n.tag);
+    const e = document.createElement("span");
+    e.className = "en";
+    e.textContent = n.tag;
+    const s = document.createElement("b");
+    s.textContent = p ? pct(p.ab) : "";
+    b.append(z, e, s);
+    b.addEventListener("mouseenter", () => showDetail(n));
+    b.addEventListener("click", () => go(n.tag));
+    li.appendChild(b);
+    ul.appendChild(li);
+  }
+  box.appendChild(ul);
+  box.scrollIntoView({ block: "nearest", behavior: reduced ? "auto" : "smooth" });
+}
+
+function drawTrail() {
+  const el = $("#trail");
+  el.replaceChildren();
+  trail.slice(-14).forEach((t, i, arr) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = zhOf(t);
+    b.style.setProperty("--suit", suitVar(t));
+    if (i === arr.length - 1) b.setAttribute("aria-current", "true");
+    b.addEventListener("click", () => go(t));
+    el.appendChild(b);
+  });
+}
+
+/* ---------- 導航、搜尋 ---------- */
+
+function go(tag, fromEl, push = true) {
+  if (!visible(tag) || tag === center) return;
+  center = tag;
+  if (push) history.pushState({ tag }, "", "#" + encodeURIComponent(tag));
+  document.title = `${zhOf(tag)} · 牌系`;
+  if (trail[trail.length - 1] !== tag) trail.push(tag);
+  drawTrail();
+  render(tag, fromEl);
+}
+
+let searchList = [];
+function setupSearch() {
+  searchList = data.tags.filter((t) => visible(t.tag)).map((t) => ({ tag: t.tag, zh: t.zh || "", key: (t.tag + " " + (t.zh || "")).toLowerCase() }));
+  const q = $("#q"), ul = $("#suggest");
+  let sel = 0, hits = [];
+  const paint = () => {
+    ul.replaceChildren();
+    hits.forEach((h, i) => {
+      const li = document.createElement("li");
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", i === sel ? "true" : "false");
+      const z = document.createElement("span");
+      z.textContent = h.zh || h.tag;
+      const e = document.createElement("span");
+      e.className = "en";
+      e.textContent = h.tag;
+      li.append(z, e);
+      li.addEventListener("mousedown", (ev) => { ev.preventDefault(); pick(h.tag); });
+      ul.appendChild(li);
+    });
+    ul.hidden = !hits.length;
+  };
+  const pick = (tag) => { q.value = ""; hits = []; paint(); q.blur(); go(tag); };
+  q.addEventListener("input", () => {
+    const s = q.value.trim().toLowerCase();
+    sel = 0;
+    if (!s) { hits = []; return paint(); }
+    const score = (h) => (h.tag === s || h.zh === s ? 0 : h.tag.startsWith(s) || h.zh.startsWith(s) ? 1 : 2);
+    hits = searchList.filter((h) => h.key.includes(s)).sort((a, b) => score(a) - score(b) || posts(b.tag) - posts(a.tag)).slice(0, 12);
+    paint();
+  });
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") { sel = Math.min(hits.length - 1, sel + 1); paint(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { sel = Math.max(0, sel - 1); paint(); e.preventDefault(); }
+    else if (e.key === "Enter" && hits[sel]) pick(hits[sel].tag);
+    else if (e.key === "Escape") { q.value = ""; hits = []; paint(); q.blur(); }
+  });
+  q.addEventListener("blur", () => setTimeout(() => { ul.hidden = true; }, 120));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+  });
+}
+
+async function boot() {
+  const [lexData, linkData] = await Promise.all([
+    fetch("lexicon.json").then((r) => r.json()),
+    fetch("tag_links.json").then((r) => (r.ok ? r.json() : { tags: [], posts: [], links: [] })),
+  ]);
+  data = lexData;
+  data._links = linkData;
+  banned = new Set([...HARD_BANNED, ...(data.characterBan || []).map((x) => String(x).toLowerCase())]);
+  lex = indexLexicon(data);
+  tagIndex = new Map(linkData.tags.map((t, i) => [t, i]));
+  links = new Map();
+  linkData.links.forEach((flat, i) => {
+    const m = new Map();
+    for (let k = 0; k < flat.length; k += 4) m.set(flat[k], { cos: flat[k + 1], ab: flat[k + 2], ba: flat[k + 3] });
+    links.set(i, m);
+  });
+  $("#loading").remove();
+  setupSearch();
+  const start = decodeURIComponent(location.hash.slice(1)) || "beret";
+  go(visible(start) ? start : "beret", null, false);
+  history.replaceState({ tag: center }, "", "#" + encodeURIComponent(center));
+  addEventListener("popstate", (e) => { const t = e.state?.tag || decodeURIComponent(location.hash.slice(1)); if (t) go(t, null, false); });
+  let rt;
+  addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { const t = center; center = null; go(t, null, false); }, 160); });
+}
+
+boot().catch((err) => {
+  $("#loading").textContent = "載入失敗：" + err.message;
+  console.error(err);
+});
