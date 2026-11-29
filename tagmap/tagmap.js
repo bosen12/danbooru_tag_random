@@ -64,12 +64,15 @@ function relations(tag) {
     if ((x.implies || []).includes(tag) || (x.bind || []).includes(tag)) carriers.push(x.tag);
     else if ((x.kin || []).includes(tag)) kinKids.push(x.tag);
   }
-  const byShare = (a, b) => (pair(tag, b)?.ba ?? -1) - (pair(tag, a)?.ba ?? -1) || posts(b) - posts(a);
-  const down = [...take(carriers.sort(byShare), "implies"), ...take(kinKids.sort(byShare), "kin")];
-  // 同格互斥：照「兩邊常一起標」排在前面，規則跟資料打架的最先看到。
+  // 下位：子款式的圖幾乎都標了父牌（比例全是 100%，排不出先後），直接照 Danbooru 圖數，常見的在前
+  const byPosts = (a, b) => posts(b) - posts(a) || zhOf(a).localeCompare(zhOf(b));
+  const down = [...take(carriers.sort(byPosts), "implies"), ...take(kinKids.sort(byPosts), "kin")];
+  // 同格互斥：隔代的（同一條附帶鏈）固定在最前；其餘照 cos —— 兩邊都常一起標才高，
+  // 「規則說互斥、Danbooru 卻常一起出現」的浮上來。單邊比例會讓細款式（必標父牌）永遠排第一。
   const mx = mutexSiblings(lex, tag).filter(visible);
-  const co = (t) => { const p = pair(tag, t); return p ? Math.max(p.ab, p.ba) : -1; };
-  mx.sort((a, b) => co(b) - co(a) || posts(b) - posts(a));
+  const gen = new Set(mx.filter((t) => lineage(tag, t)));
+  const cosOf = (t) => pair(tag, t)?.cos ?? -1;
+  mx.sort((a, b) => gen.has(b) - gen.has(a) || cosOf(b) - cosOf(a) || posts(b) - posts(a));
   const mutex = take(mx, "mutex");
   const ti = tagIndex.get(tag);
   const rel = [...(links.get(ti) || new Map()).entries()]
@@ -114,9 +117,10 @@ function layout(groups, W, H) {
       const n = Math.min(rest.length, pts.length);
       if (n) {
         // 這一圈放 n 張，平均分在可用的位置上（從中間往兩邊）
-        const step = pts.length / n;
+        // 從正中間往兩邊發：排第一的貼在中間那張正上方／正下方，張數少就聚在中間
+        const spots = [...pts].sort((a, b) => Math.abs(a.x - cx) - Math.abs(b.x - cx) || a.x - b.x).slice(0, n);
         for (let i = 0; i < n; i++) {
-          const p = pts[Math.floor(i * step + step / 2)];
+          const p = spots[i];
           out.push({ ...rest[i], key, x: p.x, y: p.y, ring });
           taken.push({ x: p.x, y: p.y, w: NODE_W + GAP, h: NODE_H + GAP });
         }
@@ -159,7 +163,10 @@ function arcSlots(cx, cy, rx, ry, from, to, W, H, taken) {
   const samples = 480;
   const pad = 10, band = 34; // 上下留一條給方位標題
   const hit = (x, y, r) => Math.abs(x - r.x) * 2 < NODE_W + r.w && Math.abs(y - r.y) * 2 < NODE_H + r.h;
-  for (let s = 0; s <= samples; s++) {
+  // 從弧的正中間開始，往兩邊交替取點：第一個位置一定在正中間，兩邊對稱
+  const order = [samples / 2];
+  for (let k = 1; k <= samples / 2; k++) order.push(samples / 2 - k, samples / 2 + k);
+  for (const s of order) {
     const a = ((from + (to - from) * (s / samples)) * Math.PI) / 180;
     const x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a);
     if (x - NODE_W / 2 < pad || x + NODE_W / 2 > W - pad || y - NODE_H / 2 < band || y + NODE_H / 2 > H - band) continue;
