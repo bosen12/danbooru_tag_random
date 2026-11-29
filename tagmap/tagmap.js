@@ -1,7 +1,7 @@
 // 牌系：一張牌放中間，四周是它在規則、引擎、Danbooru 上的關係。只讀，不打任何 API。
 // 規則（附帶、互斥）直接用 engine.js 算，跟抽牌時一模一樣；Danbooru 的數字來自 tag_links.json
 // （scripts/build_tag_map.py 從全站資料算）。永遠不抽的字和禁用角色一律不顯示。
-import { indexLexicon, mutexSiblings, applyPin } from "./engine.js";
+import { indexLexicon, mutexSiblings, applyPin, drawOne, defaultSettings, sanitizeSettings, mulberry32, HEATS } from "./engine.js";
 import { HARD_BANNED, artFile, cardSuit } from "./card-art.js";
 
 const $ = (s) => document.querySelector(s);
@@ -456,6 +456,21 @@ function lineage(a, b) {
   return path(a, b) || path(b, a);
 }
 
+let drawSettings = null;
+/** 用這組釘選真的抽兩次（固定 seed、全尺度、限制級），回提示詞裡出現過的字。只算、不打 API。 */
+function written(pins) {
+  if (!drawSettings) drawSettings = sanitizeSettings({ ...defaultSettings(data), rating: "explicit", heats: [...HEATS] }, data);
+  const out = new Set();
+  for (const seed of [4101]) {
+    try {
+      for (const w of drawOne(lex, drawSettings, new Set(pins), new Set(), mulberry32(seed), seed).positive.split(", ")) out.add(w);
+    } catch (err) {
+      console.warn("draw failed", err);
+    }
+  }
+  return out;
+}
+
 function pinResult(a, b) {
   let p = new Set();
   p = applyPin(lex, p, new Set(), a).pinned;
@@ -485,7 +500,7 @@ function showDetail(n) {
   if (line) {
     const s = document.createElement("p");
     s.className = "hint gen-hint";
-    s.textContent = `隔代附帶：${line.map(zhOf).join(" → ")}。引擎只把直接父子當同一件事，隔代的仍算同格互斥。`;
+    s.textContent = `隔代附帶：${line.map(zhOf).join(" → ")}。引擎只把直接父子當同一件事，隔代的仍算同格互斥，釘子孫也不會寫出同格的祖先。`;
     box.appendChild(s);
   }
   const p = pair(center, n.tag);
@@ -517,13 +532,32 @@ function showDetail(n) {
   const cap = document.createElement("h4");
   cap.textContent = "一起釘（引擎實測）";
   test.appendChild(cap);
-  for (const [a, b] of [[center, n.tag], [n.tag, center]]) {
+  box.appendChild(test);
+  const token = (detailToken = {});
+  // 抽一次要一兩百毫秒：先把框畫出來，下一輪再算，滑鼠快速掃過也不卡
+  const fill = () => {
+    if (token !== detailToken) return;
+    for (const [a, b] of [[center, n.tag], [n.tag, center]]) test.appendChild(pinLine(a, b));
+  };
+  if (reduced) fill();
+  else setTimeout(fill, 40);
+}
+
+let detailToken = null;
+const pinLines = new Map();
+
+function pinLine(a, b) {
+  const key = a + "\u0000" + b;
+  if (pinLines.has(key)) return pinLines.get(key).cloneNode(true);
+  {
     const got = pinResult(a, b);
     const line = document.createElement("p");
-    // 不在釘選裡、但被留下的牌一路帶出來（帽子被毛球毛帽 → 毛帽 → 帽子帶出）：照樣寫出，不算擠掉
-    const carriedBy = (t) => [...got].find((g) => g !== t && chainOf(g).has(t));
-    const lost = [a, b].filter((t) => !got.has(t) && !carriedBy(t));
-    const folded = [a, b].filter((t) => !got.has(t) && carriedBy(t));
+    // 不在釘選裡的那張，真的抽一次看提示詞裡有沒有（被留下的牌帶出來就照樣寫出）。
+    // 不能只看附帶鏈：同一格的隔代祖先引擎不寫（絨球毛帽 → 毛帽 → 帽子，帽子不會出現）。
+    const words = got.has(a) && got.has(b) ? new Set() : written(got);
+    const carriedBy = (t) => (words.has(t) ? [...got].find((g) => g !== t && chainOf(g).has(t)) || [...got][0] : null);
+    const lost = [a, b].filter((t) => !got.has(t) && !words.has(t));
+    const folded = [a, b].filter((t) => !got.has(t) && words.has(t));
     line.className = lost.length ? "bad" : folded.length ? "fold" : "good";
     const order = document.createElement("span");
     order.className = "order";
@@ -537,9 +571,9 @@ function showDetail(n) {
         ? folded.map((t) => `${zhOf(t)} 不算釘選，但由 ${zhOf(carriedBy(t))} 帶出，照樣寫出`).join("；")
         : "兩張都留著" + (extra.length ? `，另外帶出 ${extra.map(zhOf).join("、")}` : "");
     line.append(order, res);
-    test.appendChild(line);
+    pinLines.set(key, line);
+    return line.cloneNode(true);
   }
-  box.appendChild(test);
 }
 
 function hideDetail() {
