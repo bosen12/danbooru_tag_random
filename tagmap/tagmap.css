@@ -57,7 +57,10 @@ body {
   background: linear-gradient(oklch(12% 0.012 250 / 0.85), oklch(12% 0.012 250 / 0.4));
   backdrop-filter: blur(8px); position: relative; z-index: 10;
 }
-.brand { display: flex; align-items: center; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; border-radius: 10px; padding: 2px 6px 2px 2px; margin: -2px; }
+.brand:hover .seal { transform: rotate(4deg) scale(1.06); }
+.brand:focus-visible { outline: 2px solid var(--color-pool); outline-offset: 3px; }
+.seal { transition: transform .35s var(--ease-out); }
 .brand h1 { margin: 0; font-size: 20px; letter-spacing: .3em; font-weight: 700; }
 .brand p { margin: 0; font-size: 12px; color: var(--color-muted); }
 .seal {

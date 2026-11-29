@@ -677,8 +677,17 @@ async function boot() {
   });
   $("#loading").remove();
   setupSearch();
-  const asked = decodeURIComponent(location.hash.slice(1));
+  // 重新整理＝回首頁，隨機換一張；貼網址、上一頁進來的才照網址上的牌
+  const reload = performance.getEntriesByType("navigation")[0]?.type === "reload";
+  const asked = reload ? "" : decodeURIComponent(location.hash.slice(1));
   go(visible(asked) ? asked : randomStart(), null, false);
+  $("#home").addEventListener("click", (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return; // 新分頁開照瀏覽器原本的
+    e.preventDefault();
+    let t = randomStart();
+    for (let i = 0; i < 5 && t === center; i++) t = randomStart();
+    go(t);
+  });
   history.replaceState({ tag: center }, "", "#" + encodeURIComponent(center));
   addEventListener("popstate", (e) => { const t = e.state?.tag || decodeURIComponent(location.hash.slice(1)); if (t) go(t, null, false); });
   let rt;
