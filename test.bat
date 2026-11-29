@@ -84,8 +84,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-echo == quiet implies ==
-call node scripts\test_quiet_implies.mjs
+echo == implies review ==
+call node scripts\test_implies_review.mjs
 if errorlevel 1 (
   pause
   exit /b 1

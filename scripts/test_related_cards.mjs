@@ -335,10 +335,11 @@ clearRelatedCache();
       ok("眼睛被遮住不會自己被抽到", hit === 0, `${hit}/60`);
     }
     // 傘跟它的子項互相帶出，不互斥：釘獸人照樣帶出怪物男、釘惡魔娘照樣帶出魔物娘。
-    // 2026-11-29：Danbooru 上很少一起標（16%、2%），改成只管規則、不寫進提示詞（d.quiet）。
+    // 2026-11-29：Danbooru 上很少一起標（16%、2%），兩張又是同一個種族格：這條附帶拿掉（scripts/implies_review.json），
+    // 怪物男、魔物娘變成普通的牌，要就自己釘。
     for (const [pin, parent] of [["orc", "monster boy"], ["demon girl", "monster girl"]]) {
       const d = eng.drawOne(lex, only("feature", "feature:race"), new Set([pin]), new Set(), eng.mulberry32(840), 840);
-      ok(`釘 ${pin} 照樣帶出 ${parent}（只管規則、不出字）`, (d.quiet || []).includes(parent) && !d.positive.split(", ").includes(parent), d.positive);
+      ok(`釘 ${pin} 不再帶出 ${parent}`, d.positive.split(", ").includes(pin) && !d.positive.split(", ").includes(parent), d.positive);
     }
     // 引擎自己補的沒互斥牌照舊佔格：妝容 1 格只補一張，不會一直補下去。
     {

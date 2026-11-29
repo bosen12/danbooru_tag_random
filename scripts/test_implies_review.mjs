@@ -1,0 +1,218 @@
+#!/usr/bin/env node
+/**
+ * 附帶照 Danbooru 共現審過（2026-11-29，scripts/implies_review.json）：
+ * - wrong（意思錯，或室內室外都行的場地）、drop（不相關）：附帶拿掉，被帶的字變成普通的牌，要就自己釘。
+ * - keep：照舊，包括很少一起標、但 A 本身就是 B 的（騎乘位 → 坐著、車內 → 室內）。
+ * 室內室外都行的場地照 Danbooru 的比例擲（詞庫 outShare 欄）。幾秒。Failures print and exit 1.
+ */
+import { readFileSync } from "fs";
+import { dirname, join } from "path";
+import { fileURLToPath } from "url";
+import { applyPin, contradictions, defaultSettings, drawOne, indexLexicon, mulberry32 } from "../web/engine.js";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const data = JSON.parse(readFileSync(join(ROOT, "web/lexicon.json"), "utf8"));
+const review = JSON.parse(readFileSync(join(ROOT, "scripts/implies_review.json"), "utf8"));
+const lex = indexLexicon(data);
+const byTag = new Map(data.tags.map((t) => [t.tag, t]));
+
+let failed = 0;
+function ok(name, cond, detail) {
+  if (!cond) {
+    failed += 1;
+    console.error(`FAIL ${name}${detail ? "\n  " + detail : ""}`);
+  } else console.log(`ok   ${name}`);
+}
+
+// ---------- 審查結果有套進詞庫
+const labels = { wrong: 0, free: 0, drop: 0, keep: 0 };
+for (const r of review) if (r.label in labels) labels[r.label] += 1;
+ok("審查檔：每筆都是 wrong／free／drop／keep", review.every((r) => r.label in labels), JSON.stringify(labels));
+const edge = (r) => (byTag.get(r.child)?.[r.kind || "implies"] || []).includes(r.parent);
+const left = review.filter((r) => r.label !== "keep" && edge(r));
+ok("wrong、free、drop 的附帶都拿掉了", left.length === 0, left.slice(0, 5).map((r) => `${r.child} -> ${r.parent}`).join("、"));
+const lost = review.filter((r) => r.label === "keep" && byTag.has(r.child) && !edge(r));
+ok("keep 的附帶都還在", lost.length === 0, lost.slice(0, 5).map((r) => `${r.child} -> ${r.parent}`).join("、"));
+const instead = review.filter((r) => (r.instead || []).some((x) => !(byTag.get(r.child)?.implies || []).includes(x)));
+ok("替代父項接上了（匕首 → 刀）", instead.length === 0, instead.slice(0, 5).map((r) => r.child).join("、"));
+ok("詞庫沒有 quiet 欄（不出字那套拿掉了）", !data.tags.some((t) => "quiet" in t));
+ok("審查檔沒有重複的邊", new Set(review.map((r) => `${r.child}\0${r.parent}`)).size === review.length);
+
+// ---------- 合成池：不相關的不帶進來，自己釘就是普通的牌
+const pinAll = (tags) => tags.reduce((p, t) => applyPin(lex, p, new Set(), t).pinned, new Set());
+const s = defaultSettings(data);
+s.girl = true;
+s.boy = true;
+s.heats = ["tease", "flash", "sex"];
+const draw = (pins, seed, extra = {}) => drawOne(lex, { ...s, ...extra }, pins, new Set(), mulberry32(seed), seed);
+const words = (d) => new Set(d.positive.split(", "));
+
+ok("釘口交：池裡只有口交、口部愛撫", [...pinAll(["fellatio"])].join(",") === "fellatio,oral", [...pinAll(["fellatio"])].join(", "));
+ok("釘側馬尾：不帶馬尾", !pinAll(["side ponytail"]).has("ponytail"));
+for (const order of [["fellatio", "sex"], ["sex", "fellatio"], ["side ponytail", "ponytail"], ["basketball court", "outdoors"]]) {
+  const pins = pinAll(order);
+  const want = order[order[0] === "sex" || order[0] === "outdoors" ? 0 : 1];
+  let n = 0;
+  for (let i = 0; i < 20; i++) if (words(draw(pins, 5000 + i)).has(want)) n += 1;
+  ok(`自己釘的就是普通的牌：${order.join(" → ")}，池裡有、20 張都寫 ${want}`, pins.has(want) && n === 20, `${n}/20`);
+}
+ok("真的相關的照常帶：車內 → 室內、背後位 → 趴跪", pinAll(["car interior"]).has("indoors") && pinAll(["doggystyle"]).has("all fours"));
+// 騎乘位類照 Danbooru 定義是跨坐（100% 一起標），不是坐著；鎖頸體位帶折疊體位（89%）。
+ok("騎乘位帶跨坐、不帶坐著", [...pinAll(["cowgirl position"])].sort().join(",") === "cowgirl position,sex,straddling", [...pinAll(["cowgirl position"])].join(", "));
+ok("鎖頸體位帶折疊體位、不帶站著", [...pinAll(["full nelson"])].sort().join(",") === "folded,full nelson,sex", [...pinAll(["full nelson"])].join(", "));
+// 保留格（blocks）：不是互斥。引擎不再隨機補那一格，使用者自己釘的照常並存。
+ok("跨坐保留身體姿勢格，但不跟坐著互斥", (byTag.get("straddling")?.blocks || []).includes("body_pose") && !(byTag.get("straddling")?.mutexExtra || []).includes("body_pose"));
+const occ = review.filter((r) => (r.occupy || []).some((g) => g !== byTag.get(r.child)?.mutex && !(byTag.get(r.child)?.blocks || []).includes(g)));
+ok("拿掉附帶、改成保留格的牌都保留上了（珍珠丁褲保留下身內衣格）", occ.length === 0, occ.slice(0, 5).map((r) => r.child).join("、"));
+ok("詞庫沒有把保留格放進互斥欄", !data.tags.some((t) => (t.blocks || []).some((g) => (t.mutexExtra || []).includes(g))));
+ok("珍珠丁褲不帶丁字褲", [...pinAll(["pearl thong"])].join(",") === "pearl thong");
+// 親戚（kin）：附帶拿掉的兩張照舊不互斥。拿掉的邊全部記成親戚，互斥跟改之前一樣。
+// 親戚只給「不相關」（drop，同一個東西的籠統版和具體版）和標了 coexist 的（不同東西、但畫面上可以同時有）；
+// 意思錯的（wrong）是兩個不同東西，同一格照一般互斥（手套和沒戴手套、及膝襪和過膝長襪）。
+const kinOk = (r) => r.label === "drop" || r.coexist;
+const kinMiss = review.filter((r) => kinOk(r) && byTag.has(r.child) && !(byTag.get(r.child).kin || []).includes(r.parent));
+const kinExtra = review.filter((r) => !kinOk(r) && byTag.has(r.child) && (byTag.get(r.child).kin || []).includes(r.parent));
+ok("意思錯、又不能並存的不記親戚（照一般互斥）", kinExtra.length === 0, kinExtra.slice(0, 5).map((r) => `${r.child} -> ${r.parent}`).join("、"));
+for (const [a, b] of [["gloves", "no gloves"], ["kneehighs", "over-kneehighs"], ["sweater", "brown sweater vest"], ["simple background", "grid background"]]) {
+  ok(`意思錯的同格牌照互斥：釘${a}再釘${b}，前面那張讓位`, !pinAll([a, b]).has(a) && pinAll([a, b]).has(b), [...pinAll([a, b])].join(", "));
+}
+ok("不相關、標了可並存的都記成親戚（照舊不互斥）", kinMiss.length === 0, kinMiss.slice(0, 5).map((r) => `${r.child} -> ${r.parent}`).join("、"));
+// 使用者自己釘的同格牌：兩個順序都並存、都寫
+// （保留格：鎖頸體位＋站著、騎乘位＋坐著、珍珠丁褲＋丁字褲；親戚：側馬尾＋馬尾、哥布林＋怪物男、分離領＋項圈）。
+for (const pair of [["full nelson", "standing"], ["cowgirl position", "sitting"], ["pearl thong", "thong"], ["jack-o' challenge", "kneeling"],
+  ["side ponytail", "ponytail"], ["goblin", "monster boy"], ["lace-trimmed collar", "collar"], ["light smile", "smile"], ["water slide", "pool"]]) {
+  for (const order of [pair, [...pair].reverse()]) {
+    const pins = pinAll(order);
+    let n = 0;
+    for (let i = 0; i < 20; i++) {
+      const w = words(draw(pins, 5600 + i, { heats: ["sex"] }));
+      if ([...pins].every((t) => w.has(t))) n += 1;
+    }
+    ok(`自己釘的同格牌並存：${order.join(" → ")}，池裡都在、20 張都寫`, order.every((t) => pins.has(t)) && n === 20, `${[...pins].join(", ")}；${n}/20`);
+  }
+}
+
+// ---------- 不打架：真的相關的照常帶，體位不會配上別的身體姿勢
+{
+  const POST = ["standing", "lying", "kneeling", "on side", "on stomach", "all fours", "on back"];
+  let bad = 0;
+  for (const act of ["cowgirl position", "reverse cowgirl position", "girl on top", "upright straddle", "jack-o' challenge", "full nelson"]) {
+    const pins = pinAll([act]);
+    for (let i = 0; i < 50; i++) if (POST.some((t) => words(draw(pins, 6000 + i, { heats: ["sex"] })).has(t))) bad += 1;
+  }
+  ok("騎乘位類、傑克O挑戰、鎖頸體位 300 張沒有配上站著、躺著、跪著", bad === 0, `${bad}/300`);
+}
+
+// ---------- 室內室外都行的場地：照 Danbooru 比例擲，自己釘的照釘的
+{
+  const side = (tags, seed0) => {
+    let inn = 0;
+    let out = 0;
+    for (let i = 0; i < 200; i++) {
+      const w = words(draw(pinAll(tags), seed0 + i));
+      if (w.has("indoors") || w.has("interior")) inn += 1;
+      if (w.has("outdoors")) out += 1;
+    }
+    return { inn, out };
+  };
+  const onsen = side(["onsen"], 7000);
+  ok("溫泉多半在室外（Danbooru 92%）", onsen.out >= 160, JSON.stringify(onsen));
+  const castle = side(["castle"], 7200);
+  ok("城堡多半在室外（Danbooru 95%）", castle.out >= 170, JSON.stringify(castle));
+  const ryokan = side(["ryokan"], 7400);
+  ok("旅館多半在室內（Danbooru 94%）", ryokan.inn >= 170, JSON.stringify(ryokan));
+  const pinned = side(["onsen", "indoors"], 7600);
+  ok("釘了溫泉＋室內就是室內", pinned.inn === 200 && pinned.out === 0, JSON.stringify(pinned));
+  // 這 29 個場地各抽 40 張，沒有室內外、場地自相矛盾。
+  const free = review.filter((r) => r.label === "free").map((r) => r.child);
+  let clash = 0;
+  for (const p of free) for (let i = 0; i < 40; i++) {
+    const d = draw(pinAll([p]), 8000 + i, { boy: false });
+    if (contradictions(lex, d.positive.split(", ")).length) clash += 1;
+  }
+  ok(`室內室外都行的場地（${free.length} 個 × 40 張）沒有自相矛盾`, free.length >= 20 && clash === 0, `${clash}`);
+}
+
+// ---------- 鎖場景做菜一定在廚房（旅館不綁室內之後，以前會被先抽到的室外擋掉）
+{
+  let miss = 0;
+  for (const boy of [false, true]) {
+    const sc = { ...defaultSettings(data), girl: true, boy, heats: ["sex"], eras: ["modern"], sceneMode: "normal", lockScene: true };
+    for (let i = 0; i < 100; i++) {
+      const w = words(drawOne(lex, sc, pinAll(["cooking"]), new Set(), mulberry32(430000 + i), 430000 + i));
+      if (!w.has("cooking") || !w.has("kitchen")) miss += 1; // 做菜自己被刪掉也算失敗（GPT Sol 審查）
+    }
+  }
+  ok("鎖場景＋做菜：200 張都在廚房", miss === 0, `${miss}/200`);
+}
+
+// ---------- GPT Sol 審查（2026-11-29）抓到的，修好後鎖住
+{
+  // 1) 拿掉附帶的每一對，兩種順序自己釘：池裡都在（附帶帶進來的第三張牌讓路，不擠掉使用者的牌）。
+  const removed = review.filter((r) => kinOk(r) && byTag.has(r.child) && byTag.has(r.parent));
+  const lostPool = [];
+  for (const r of removed) for (const o of [[r.child, r.parent], [r.parent, r.child]]) {
+    const p = pinAll(o);
+    if (!p.has(o[0]) || !p.has(o[1])) lostPool.push(o.join(" → "));
+  }
+  ok(`親戚 ${removed.length} 對，兩種順序自己釘都不擠掉`, lostPool.length === 0, lostPool.slice(0, 5).join("、"));
+  for (const o of [["ponytail", "drill ponytail"], ["bodysuit", "fishnet bodysuit"]]) {
+    const p = pinAll(o);
+    let n = 0;
+    for (let i = 0; i < 10; i++) if (o.every((t) => words(draw(p, 9100 + i)).has(t))) n += 1;
+    ok(`附帶讓路：${o.join(" → ")}，10 張都寫兩張`, n === 10, `${[...p].join(", ")}；${n}/10`);
+  }
+  // 2) 保留格看場上那張牌在不在（不記狀態）：跟順序無關、親戚不能繞過保留格。
+  const both = (tags) => {
+    const st = { relatedFill: { on: true, dots: 2, max: 3, tags }, heats: ["flash", "sex"] };
+    let n = 0;
+    for (let i = 0; i < 30; i++) {
+      const w = words(draw(new Set(), 430000 + i, st));
+      if (w.has("sitting") && w.has("straddling")) n += 1;
+    }
+    return n;
+  };
+  ok("保留格跟順序無關：補相關牌 坐著→跨坐、跨坐→坐著 結果一樣", both(["sitting", "straddling"]) === both(["straddling", "sitting"]));
+  let uw = 0;
+  let pt = 0;
+  let fp = 0;
+  for (let i = 0; i < 60; i++) {
+    const w1 = words(draw(pinAll(["underwater"]), 9200 + i));
+    if (w1.has("indoors") || w1.has("outdoors") || w1.has("interior")) uw += 1;
+    const w2 = words(draw(pinAll(["pearl thong"]), 9200 + i));
+    if ([...w2].some((t) => t !== "pearl thong" && byTag.get(t)?.mutex === "underwear_bottom")) pt += 1;
+    const w3 = words(draw(pinAll(["face in pillow"]), 9200 + i));
+    if (["standing", "sitting", "kneeling", "lying", "all fours", "on back", "on side"].some((t) => w3.has(t))) fp += 1;
+  }
+  ok("水下保留室內外格：60 張都不寫室內外（Danbooru 八成以上兩邊都沒標）", uw === 0, `${uw}/60`);
+  ok("珍珠丁褲保留下身內衣格：60 張不另外補（親戚不能繞過保留格）", pt === 0, `${pt}/60`);
+  ok("臉埋枕頭保留身體姿勢格：60 張不另外補", fp === 0, `${fp}/60`);
+  // 3) 鎖場景做菜換廚房：不刪補相關牌、必抽要來的室內外。
+  const sc = { ...defaultSettings(data), girl: true, boy: false, heats: ["sex"], eras: ["modern"], sceneMode: "normal", lockScene: true };
+  const r1 = words(drawOne(lex, { ...sc, relatedFill: { on: true, dots: 2, max: 3, tags: ["interior"] } }, pinAll(["cooking"]), new Set(), mulberry32(430000), 430000));
+  ok("做菜換廚房不刪補相關牌要的室內空間", r1.has("interior") && r1.has("cooking"), [...r1].filter((t) => ["interior", "kitchen", "cooking"].includes(t)).join(","));
+  const r2 = drawOne(lex, { ...sc, mustDraw: { "env:inout": 1 } }, pinAll(["cooking"]), new Set(), mulberry32(2), 2);
+  ok("做菜換廚房不刪必抽的室內外", (r2.mustReport || []).every((m) => m.got >= m.want), JSON.stringify(r2.mustReport));
+  // 4) 溫泉＋下雨：照比例擲到室內被擋、回退也不會補「室內空間」。
+  let wet = 0;
+  for (let i = 0; i < 100; i++) {
+    const w = words(draw(pinAll(["onsen", "rain"]), i));
+    if ((w.has("interior") || w.has("indoors")) && w.has("rain")) wet += 1;
+  }
+  ok("溫泉＋下雨 100 張沒有室內＋下雨", wet === 0, `${wet}/100`);
+  // 5) 矛盾檢查跟順序無關。
+  const c1 = contradictions(lex, ["drill ponytail", "drill hair", "ponytail"]).length;
+  const c2 = contradictions(lex, ["drill hair", "drill ponytail", "ponytail"]).length;
+  ok("矛盾檢查跟牌的順序無關", c1 === c2 && c1 > 0, `${c1} vs ${c2}`);
+  // 6) 意思錯的父項不會從別條附帶繞回來（不相關的可以經由照常帶的附帶到，例：太空船內部 → 太空船 → 太空）。
+  const back = review.filter((r) => r.label === "wrong" && byTag.has(r.child) && pinAll([r.child]).has(r.parent));
+  ok("意思錯的父項不會從別條附帶繞回來", back.length === 0, back.map((r) => `${r.child} -> ${r.parent}`).join("、"));
+  // 7) 場地比例在詞庫資料（outShare），不是寫死在引擎。
+  ok("室內室外都行的場地都有 outShare", review.filter((r) => r.label === "free").every((r) => typeof byTag.get(r.child)?.outShare === "number"));
+}
+
+if (failed) {
+  console.error(`\n${failed} failed`);
+  process.exit(1);
+}
+console.log("\nok");
