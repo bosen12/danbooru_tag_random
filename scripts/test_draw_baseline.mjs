@@ -80,10 +80,11 @@ const GOLD = {
   // 2026-11-01：260 個新字進池。這張換成冬制服、高叉內褲、橡實。仍是 1girl solo，沒有男生或人類陰莖。
   // 2026-11-29 第三次：附帶照 Danbooru 共現改完（不相關的不帶、騎乘位類改帶跨坐、只為佔格的改成保留格），室內室外都行的場地照 Danbooru 比例擲；候選池位移、亂數次數跟著變，仍是 1girl solo，沒有男生或陰莖
   // 2026-11-29 第四次：同一張牌帶出來的附帶不再互相擠掉（高跟靴的靴子和高跟鞋），中段附帶審查（多名女性不再寫死 2girls 等 9 條、10 個場地照比例擲室內外）；仍是 1girl solo，沒有男生或陰莖
+  // 2026-11-29 第五次：「穿著那件衣物的動作」帶那件衣物（掀裙子 → 裙子等 63 條），這些動作牌的年代跟著衣物收窄，候選池位移：seed 1、2026 換了衣物和動作，亂數次數不變；仍是 1girl solo，沒有男生或陰莖
   1: {
     rng: 3358,
     // 2026-11-29：收尾也保留同一根牌的附帶，高跟涼鞋同時寫高跟鞋、涼鞋。
-    pos: "1girl, solo, pixie cut, orange eyes, light blue hair, folded hair, large breasts, prosthesis, single blush sticker, blush stickers, blood on breasts, high heel sandals, high heels, sandals, bridal garter, white trim, strapless dress, dress, strapless, female masturbation, seiza, through screen, facing ahead, >o<, covering face, public restroom, indoors, morning, wall lamp, kagami mochi, hexagram, nsfw, explicit, masterpiece, best quality, amazing quality",
+    pos: "1girl, solo, pixie cut, orange eyes, light blue hair, folded hair, large breasts, prosthesis, single blush sticker, blush stickers, blood on breasts, skates, bridal garter, unzipping, strapless dress, dress, strapless, female masturbation, seiza, through screen, facing ahead, >o<, covering face, public restroom, indoors, morning, wall lamp, kagami mochi, hexagram, nsfw, explicit, masterpiece, best quality, amazing quality",
   },
   // 2026-09-29：路人進了環境池，同一顆亂數落到別的環境字，後面的姿勢跟著換。
   // seed 42 少了束縛和手銬（手銬是束縛之後才拉的），多了咬唇。seed 100 花瓣換成剪影。
@@ -203,7 +204,7 @@ const GOLD = {
   // 2026-11-29 第三次：附帶照 Danbooru 共現改完（不相關的不帶、騎乘位類改帶跨坐、只為佔格的改成保留格），室內室外都行的場地照 Danbooru 比例擲；候選池位移、亂數次數跟著變，仍是 1girl solo，沒有男生或陰莖
   2026: {
     rng: 3343,
-    pos: "1girl, solo, bob cut, purple eyes, pink hair, two side up, medium breasts, turn pale, dog tail, tail, deep wound, injury, unitard, ainu clothes, blue sports bra, sports bra, zebra print, animal print, juliet sleeves, long sleeves, puffy sleeves, weightlifting, outstretched arm, over shoulder, upturned eyes, sad smile, pantyhose pull, school gym, indoors, day, screen light, crest, radio antenna, nsfw, explicit, masterpiece, best quality, amazing quality",
+    pos: "1girl, solo, bob cut, purple eyes, pink hair, two side up, medium breasts, turn pale, dog tail, tail, deep wound, injury, unitard, goth fashion, bra visible through clothes, zebra print, animal print, plaid clothes, weightlifting, outstretched arm, over shoulder, upturned eyes, sad smile, tearing clothes, school gym, indoors, day, screen light, crest, radio antenna, nsfw, explicit, masterpiece, best quality, amazing quality",
   },
 };
 
@@ -430,7 +431,8 @@ const MATRIX_SEEDS = 200;
 // 2026-11-26：性愛情境多 angry sex、awkward sex、acrobatic sex，multitasking 從環境（怪異母題）搬到性愛情境；都要一男一女，單人女情境碰不到。五張單人女金標沒變。矩陣 abf1e2a3 → bb0454b1。
 // 2026-11-26 第二次：專案主的模型認得清單 716 字、alltags 剩下的一般字 945 字、版面外框畫材 43 字（扣掉不收的 2 字），加 87 張別名卡進池（scripts/sync_20261126_tags.py）。單人女十種情境 2000 張掃過沒有男生、陰莖（1815 張抽到新字）。矩陣 bb0454b1 → 6d812352；through screen 不再帶 screen、性愛不自己補會帶出 cooking 的做巧克力／烘焙，→ fa4b1e66；alltags 角色收 178 個、幼稚園等 12 字，→ 60a4c990；推車體位、專案主指定的 7 字、絞索自殘補進 ODD_MOTIF，→ 365aac8d；專案主親自測過的 29 字與 4 張別名卡，→ 11ec6c76；2026-11-27 專案主指定 imminent netorare、before netorare（後者只在釘了才出現），→ 654ac140；tagcomplete 那批 1065 張進池，→ ea62b516；同日整套測試抓到的三條：布料卡（fur-trimmed dress）帶出連身要先過「穿了上衣不抽連身」、condom left inside 要一男一女、釘了室內擺設（書桌）不抽只能在車廂機艙的活動（開車），→ 910dfb9e；上衣有了補下著時不挑會帶出連身的下著（pants under dress），→ bdbe97ee（補牌基準 supplement 30 列裡 15 列跟著換：毛邊洋裝不再疊在毛衣上、抽下著的順序跟著變）；2026-11-28 陰道塞物（vaginal object insertion）改成一個女生就成立（以前標成一男一女，人物選女、釘了它每張都冒出 1boy），單人女的性愛體位池多一張：金標 seed 1、42、999 各換一張姿勢（仍是 1girl solo、沒有男生，亂數次數不變），supplement 30 列裡 7 列（都是性愛）跟著換，→ c54f2462；2026-11-28 第二次：四張場地牌補上場地互斥（黑洞、博麗神社、綾波泳池、紅魔館書庫），候選池位移，→ 23f408f0；同日眼睛被遮住補上視線互斥（改成只當父字用、不自己被抽到），魔物娘、怪物男、非人生物、獸化人補上種族互斥，五張單人女金標沒再變，supplement 30 列裡共 20 列跟著換（跟 c54f2462 那版比；都沒有新增男生或陰莖），→ 72bef94f（同日引擎改「池裡沒互斥的牌不佔格」只影響有釘牌的抽法，舊詞庫跑新引擎指紋仍是 c54f2462）；2026-11-29 附帶照 Danbooru 全站共現審過 665 條（scripts/implies_review.json）：意思錯的拿掉（衣領 → 項圈、匕首 → 劍），不相關的拿掉、被帶的字當普通牌（口交 → 性交、側馬尾 → 馬尾），騎乘位類改帶跨坐、鎖頸體位改帶折疊體位，只為佔格才綁的改成那張牌自己的保留格（blocks，引擎不再隨機補那一格、使用者自己釘的照常並存）；溫泉、城堡這類室內室外都行的場地不綁室內外，照 Danbooru 比例擲（PLACE_OUT_SHARE），→ f66b9840；同日拿掉附帶的兩張記成親戚（kin），照舊不互斥（側馬尾＋馬尾、分離領＋項圈），互斥跟改之前一樣，→ 661f74d6；同日 GPT Sol 審查後修：保留格改成即時看場上的牌（親戚不能繞過）、附帶遇到使用者自己釘的親戚同格牌讓路、做菜換廚房不刪必抽和補相關牌、interior 也算室內（不會室內下雨）、水下保留室內外格、擂台和王座也照比例擲，→ 8f3a169e；同日 GPT Sol 第二輪後修：親戚只給使用者釘的那層、廚房接受同側的室內空間、必抽和補相關牌不受保留格擋、泳池帳篷冰屋照比例擲，→ bbf8dc81；同日第四次：同一張牌帶出來的附帶不互相擠掉、釘選的根牌不會被自己的附帶擠掉（合作口交）、中段附帶審查 527 條（9 條意思錯、10 個場地照比例擲），→ d29baf72。
 // 2026-11-29：收尾保留同一根牌的同格附帶（例如高跟涼鞋同時帶高跟鞋、涼鞋），矩陣 d29baf72 → 5ed6fd2e。
-const MATRIX_GOLD = "5ed6fd2e";
+// 2026-11-29 第五次：「穿著那件衣物的動作」補附帶 63 條（掀裙子 → 裙子、拉下褲襪 → 褲襪…）、無袖衣物改保留格、122 對款式親戚（貝雷帽 ~ 帽子、比基尼 ~ 泳裝）、附帶讓給已釘的更細款式；動作牌年代跟著衣物收窄，候選池位移，supplement 30 列裡 25 列跟著換（都沒有新增男生或陰莖），矩陣 5ed6fd2e → 98a7299c。
+const MATRIX_GOLD = "98a7299c";
 
 function matrixSettings(over) {
   const s = defaultSettings(data);

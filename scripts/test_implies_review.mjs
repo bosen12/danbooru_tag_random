@@ -9,6 +9,7 @@ import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { applyPin, contradictions, defaultSettings, drawOne, indexLexicon, mulberry32 } from "../web/engine.js";
+import { HARD_BAN } from "../web/rules/hardban.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const data = JSON.parse(readFileSync(join(ROOT, "web/lexicon.json"), "utf8"));
@@ -271,6 +272,70 @@ for (const pair of [["full nelson", "standing"], ["cowgirl position", "sitting"]
   let n = 0;
   for (let i = 0; i < 20; i++) if (words(draw(pins, 9300 + i, { heats: ["sex"] })).has("cooperative fellatio")) n += 1;
   ok("釘合作口交：池裡有它、20 張都寫", pins.has("cooperative fellatio") && n === 20, `${[...pins].join(", ")}；${n}/20`);
+}
+
+// ---------- 補 Danbooru 幾乎必同標、卻沒寫的附帶（2026-11-29 專案主＋GPT Sol：只補會抽壞的）
+{
+  const slotWords = (g) => new Set(lex.mutexOf.get(g) || []);
+  // 掀裙子不帶裙子時，下身那格會另抽長褲、短褲（200 次裡 44 次）。
+  const clashes = (tag, group, bad, seed, n = 30, extra = {}) => {
+    const pins = pinAll([tag]);
+    let hit = 0;
+    for (let i = 0; i < n; i++) {
+      const w = words(draw(pins, seed + i, extra));
+      if (bad.some((b) => w.has(b))) hit += 1;
+    }
+    return hit;
+  };
+  ok("掀裙子：帶裙子，下身不再另抽長褲、短褲", pinAll(["skirt lift"]).has("skirt") && clashes("skirt lift", "bottom", ["pants", "shorts", "jeans", "buruma"], 9600) === 0);
+  ok("撥開泳裝：不再另抽比基尼、緊身衣、洋裝", clashes("swimsuit aside", "onepiece", ["bikini", "leotard", "dress", "bodysuit"], 9650) === 0);
+  ok("拉下褲襪：不再另抽過膝襪", clashes("pantyhose pull", "legs", ["thighhighs", "kneehighs"], 9700) === 0);
+  ok("手伸進內褲：不再另抽別款內褲", clashes("hand in panties", "underwear_bottom", [...slotWords("underwear_bottom")].filter((t) => t !== "panties" && !(byTag.get(t)?.implies || []).includes("panties")), 9750) === 0);
+  ok("低綁長辮：帶長髮，不再寫成中長髮、短髮", clashes("low-braided long hair", "hair_length", ["medium hair", "short hair", "very short hair"], 9800) === 0);
+  // 不收「沒穿著」的：未穿戴的裙子不帶裙子，下身照樣可以穿別的。
+  ok("未穿戴的裙子：不帶裙子", !pinAll(["unworn skirt"]).has("skirt"));
+  // 保留格：無袖襯衫不帶「無袖」（兩成同時有長袖），只擋抽牌另抽袖長；自己釘的長袖照寫。
+  ok("無袖襯衫：保留袖長格、不帶字", (byTag.get("sleeveless shirt").blocks || []).includes("sleeve_len") && !pinAll(["sleeveless shirt"]).has("sleeveless"));
+  ok("無袖襯衫：抽牌不另抽袖長", clashes("sleeveless shirt", "sleeve_len", [...slotWords("sleeve_len")], 9850, 60) === 0);
+  const sl = pinAll(["sleeveless shirt", "long sleeves"]);
+  let slW = 0;
+  for (let i = 0; i < 10; i++) if (words(draw(sl, 9900 + i)).has("long sleeves")) slW += 1;
+  ok("無袖襯衫＋自己釘長袖：兩張都留、長袖照寫", sl.has("sleeveless shirt") && sl.has("long sleeves") && slW === 10, `${slW}/10`);
+  // 兜帽戴上不收（帶兜帽會收窄成中世紀、保留格會擋掉兜帽本身）：照舊，年代不變、釘兜帽時抽得到。
+  ok("兜帽戴上：照舊沒有附帶、沒有保留格、年代照舊", !(byTag.get("hood up").implies || []).length && !(byTag.get("hood up").blocks || []).length && (byTag.get("hood up").era || []).includes("any"));
+  // 款式要能跟動作牌並存，兩種順序都是：貝雷帽是一種帽子（親戚）、毛球毛帽是帽子的孫子（隔代父子）。
+  for (const [x, a] of [["beret", "hat ribbon"], ["pom pom beanie", "hat bow"], ["black bikini", "swimsuit aside"], ["playboy bunny", "leotard aside"], ["knee boots", "thighhighs under boots"], ["very long hair", "low-braided long hair"], ["panties around thighs", "hand in panties"]]) {
+    for (const order of [[x, a], [a, x]]) {
+      const p = pinAll(order);
+      ok(`款式和動作牌並存：${order.join(" → ")}`, p.has(x) && p.has(a), [...p].join(", "));
+    }
+  }
+  ok("掀裙子＋長褲：意思衝突，照互斥擠掉", !pinAll(["pants", "skirt lift"]).has("pants"));
+}
+
+// ---------- hardban：附帶不能帶出永遠不抽的字
+{
+  const banned = new Set(HARD_BAN);
+  const reach = [];
+  for (const t of data.tags) {
+    if (banned.has(t.tag)) continue;
+    const seen = new Set();
+    const q = [t.tag];
+    while (q.length) {
+      const it = byTag.get(q.pop());
+      for (const d of [...(it?.implies || []), ...(it?.bind || [])]) if (!seen.has(d)) { seen.add(d); q.push(d); }
+    }
+    for (const d of seen) if (banned.has(d)) reach.push(`${t.tag} -> ${d}`);
+  }
+  ok("詞庫：沒有一張牌的附帶鏈帶到 hardban 的字", reach.length === 0, reach.slice(0, 5).join("、"));
+  // 就算以後詞庫多了這種附帶，引擎也不寫出來（GPT Sol：drawOne 開頭只清釘選本身）。
+  const bad = HARD_BAN.find((t) => byTag.has(t));
+  const tweaked = JSON.parse(readFileSync(join(ROOT, "web/lexicon.json"), "utf8")); // 重讀：data 上有引擎的暫存（_rel 是 Set），複製會壞
+  const host = tweaked.tags.find((t) => t.tag === "sundress");
+  host.implies = [...(host.implies || []), bad];
+  const lexBad = indexLexicon(tweaked);
+  const out = drawOne(lexBad, s, new Set(["sundress"]), new Set(), mulberry32(9990), 9990).positive.split(", ");
+  ok(`引擎：附帶帶到 hardban 的字（${bad}）也不寫`, out.includes("sundress") && !out.includes(bad), out.join(", "));
 }
 
 if (failed) {
