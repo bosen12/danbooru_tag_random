@@ -240,6 +240,39 @@ for (const pair of [["full nelson", "standing"], ["cowgirl position", "sitting"]
   ok("泳池照比例：多半室外", typeof byTag.get("pool")?.outShare === "number" && byTag.get("pool").outShare > 0.5);
 }
 
+// ---------- 釘一張，那張自己一定在池裡（2026-11-29 專案主：釘合作口交只剩口交 —— 附帶鏈上的口部愛撫
+// 跟根牌同一個性行為格，把根牌自己擠掉；e38a0ae 以前就這樣）
+{
+  const lost = data.tags.filter((t) => !pinAll([t.tag]).has(t.tag));
+  ok("整本詞庫單釘任何一張，那張自己都在池裡", lost.length === 0, lost.slice(0, 5).map((t) => t.tag).join("、"));
+  // 同一類：同一張牌帶出來的附帶彼此不擠掉（高跟靴帶的靴子和高跟鞋都成立；e38a0ae 有 21 張會掉一個）。
+  const dropped = data.tags.filter((t) => {
+    const p = pinAll([t.tag]);
+    return [...(t.implies || []), ...(t.bind || [])].some((d) => byTag.has(d) && !p.has(d));
+  });
+  ok("整本詞庫單釘任何一張，它直接帶的附帶都在池裡", dropped.length === 0, dropped.slice(0, 5).map((t) => t.tag).join("、"));
+  // 附帶開關關掉（2026-11-29 專案主：「附帶的開關怎麼沒效果」）：釘牌只放點的那一張，抽的時候也不帶。
+  const offPool = applyPin(lex, new Set(), new Set(), "sundress", { companions: false }).pinned;
+  ok("附帶關：釘夏日洋裝只放它自己", [...offPool].join(",") === "sundress", [...offPool].join(", "));
+  let offDress = 0;
+  for (let i = 0; i < 10; i++) if (words(draw(offPool, 9500 + i, { pinCompanions: false })).has("dress")) offDress += 1;
+  ok("附帶關：抽 10 張都不帶洋裝", offDress === 0, `${offDress}/10`);
+  ok("附帶開：照常帶洋裝", pinAll(["sundress"]).has("dress"));
+  const hb = words(draw(pinAll(["high heel boots"]), 9400));
+  ok("高跟靴：靴子、高跟鞋都寫", hb.has("boots") && hb.has("high heels"), [...hb].filter((x) => /boot|heel/.test(x)).join(","));
+  // 2026-11-29：直接把根牌交給引擎時，收尾也要保留由它帶入的兩張鞋牌。
+  const directBoots = words(draw(new Set(["high heel boots"]), 9400));
+  ok("直接釘高跟靴：靴子、高跟鞋都寫", directBoots.has("boots") && directBoots.has("high heels"));
+  ok("同一張牌帶出來的兩個附帶不算打架", contradictions(lex, ["high heel boots", "boots", "high heels"]).length === 0);
+  const pins = pinAll(["cooperative fellatio"]);
+  // 2026-11-29：口部愛撫是合作口交自己的附帶，不能在疊印台上被誤報互斥。
+  ok("釘合作口交：根牌和自己的附帶不算打架", contradictions(lex, [...pins], { pins: true }).length === 0);
+  ok("澀谷和未自動帶進池的城市仍互斥", contradictions(lex, ["shibuya (tokyo)", "tokyo", "city"], { pins: true }).some(([group]) => group === "place"));
+  let n = 0;
+  for (let i = 0; i < 20; i++) if (words(draw(pins, 9300 + i, { heats: ["sex"] })).has("cooperative fellatio")) n += 1;
+  ok("釘合作口交：池裡有它、20 張都寫", pins.has("cooperative fellatio") && n === 20, `${[...pins].join(", ")}；${n}/20`);
+}
+
 if (failed) {
   console.error(`\n${failed} failed`);
   process.exit(1);
