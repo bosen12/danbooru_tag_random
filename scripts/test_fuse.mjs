@@ -58,6 +58,27 @@ const put = (bed, ...tags) => tags.reduce((b, t) => placeCard(b, t, deps).bed, b
   ok("澀谷＋城市（隔代同格）兩張都在版上", both.pins.includes("shibuya (tokyo)") && both.pins.includes("city"), both.pins.join());
 }
 
+/* ---------- 拿掉來源：另一張還需要的附帶留在版上 ---------- */
+{
+  const saved = { ...put(emptyBed(), "kimono", "haori"), weights: { "japanese clothes": 1.2 } };
+  const bed = sanitizeBed(JSON.parse(JSON.stringify(saved)), (tag) => lex.byTag.has(tag));
+  ok("和服先帶上日式服裝", bed.carried["japanese clothes"] === "kimono", JSON.stringify(bed));
+  const next = removeCard(bed, "kimono", deps);
+  ok("拿掉和服：日式服裝留在版上並改記成羽織帶的", next.bed.pins.includes("japanese clothes") && next.bed.carried["japanese clothes"] === "haori", JSON.stringify(next.bed));
+  ok("保留的附帶保有份量，也不會列在拿掉事件裡", next.bed.weights?.["japanese clothes"] === 1.2 && !next.events[0].tags.includes("japanese clothes"), JSON.stringify(next));
+  const gone = removeCard(next.bed, "haori", deps);
+  ok("再拿掉羽織：日式服裝跟著拿掉", !gone.bed.pins.includes("japanese clothes") && gone.events[0].tags.includes("japanese clothes"), JSON.stringify(gone));
+}
+
+{
+  const lex = { byTag: new Map([["second", { bind: ["middle"] }], ["middle", { implies: ["shared"] }]]) };
+  const bed = { pins: ["first", "shared", "second"], carried: { shared: "first" } };
+  const next = removeCard(bed, "first", { lex }).bed;
+  ok("沿 bind 和 implies 保留隔代附帶，不另外放上中間牌", next.pins.join() === "shared,second" && next.carried.shared === "second", JSON.stringify(next));
+  const direct = removeCard(next, "shared", { lex });
+  ok("親手拿掉共用附帶時照樣拿掉", direct.bed.pins.join() === "second" && direct.events[0]?.tags.join() === "shared", JSON.stringify(direct));
+}
+
 /* ---------- 時代對不上 ---------- */
 {
   const eraOf = (t) => (t.era || []).filter((e) => e !== "any");
