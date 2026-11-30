@@ -4003,27 +4003,6 @@ function chooseCast(lex, settings, pinned, banned, rand, ctx, heat) {
   return [...new Set(parts)];
 }
 
-/**
- * 卡片群組也決定尺度（跟釘選一樣）：勾了群組的那一段，這張的尺度只從「群組裡至少一張抽得到」的尺度裡挑。
- * 例：姿勢群組全是性愛的牌、尺度四個都開 —— 以前抽到誘惑、走光那幾張，群組一張都用不上，
- * 那一格照常從詞庫補，冒出群組外的牌（2026-11-16 專案主：姿勢有時候出現不在群組的）。
- * 沒有群組、或交集是空的（各段群組的尺度湊不起來）：照原本的設定。
- */
-function groupHeatSettings(lex, settings) {
-  const pools = settings.groupPools;
-  if (!pools || typeof pools !== "object") return settings;
-  const rating = ratingOf(settings);
-  let allowed = HEATS.filter((h) => settings.heats.includes(h));
-  for (const section of QUOTA_SECTIONS) {
-    const items = (Array.isArray(pools[section]) ? pools[section] : []).map((t) => lex.byTag.get(t)).filter((it) => it && it.section === section && !ratingBlocked(it, rating));
-    if (!items.length) continue;
-    const fit = allowed.filter((h) => items.some((it) => heatOk(it, h)));
-    if (!fit.length) return settings;
-    allowed = fit;
-  }
-  if (allowed.length === settings.heats.length) return settings;
-  return { ...settings, heats: allowed };
-}
 
 /**
  * 卡片群組也決定人數（跟釘選一樣）：某一段群組裡、這個尺度抽得到的牌全都要有對象（後入、傳教士要男生、要兩個人），
@@ -4056,30 +4035,6 @@ function groupCastCtx(lex, settings, ctx, heat, seed) {
   return out;
 }
 
-function chooseHeat(settings, pinned, lex, rand, ctx) {
-  // 2026-11-30 審查 #5：候選先拿掉分級擋掉的，跟面板同一份（有效尺度 × 分級牆）。
-  // 全年齡的預設「混合」仍由 effectiveHeats 換成活動，這裡不動，直接呼叫 drawOne 的舊結果維持不變。
-  // 其餘組合（自己點了活動＋性愛再切全年齡）不能再擲到走光、性愛。全被擋住時退回誘惑，
-  // 跟下面空清單的退路、以及主站切分級留不住時一樣；權重仍只用留下的那幾檔（0 當 1）。
-  let enabled = HEATS.filter((h) => (settings.heats || []).includes(h));
-  const generalMixed = ratingOf(settings) === "general" && heatPresetOf(enabled) === "mixed";
-  if (!generalMixed) enabled = heatsAllowedByRating(enabled, ratingOf(settings));
-  ctx = ctx || pinContext(lex, pinned);
-  const fromPins = intersectOrUnion(ctx.heatLists);
-  let allowed = enabled.length ? enabled : ["tease"];
-  if (fromPins && fromPins.length) {
-    // 同一個概念要用同一套規則：itemFitsHeats() 把「heat 含 tease」的 tag 視為
-    // 活動尺度也能用，這裡不能改拿原始陣列硬比，否則詞庫裡 987 個 tease/flash/sex
-    // 的 tag 只要被釘到一個，「活動」就永遠選不到。
-    const fits = (h) => fromPins.includes(h) || (h === "activity" && fromPins.includes("tease"));
-    const hit = allowed.filter(fits);
-    if (hit.length) allowed = hit;
-  }
-  const weights = { ...settings.weights };
-  const filtered = {};
-  for (const h of allowed) filtered[h] = weights[h] > 0 ? weights[h] : 1;
-  return pickWeighted(filtered, rand) || allowed[0];
-}
 
 function chooseEra(settings, pinned, lex, rand, ctx) {
   let pool = (settings.eras || ERAS).filter((e) => ERAS.includes(e));
@@ -5105,6 +5060,8 @@ export function shownHeatOfItem(item) {
   if (!item || item.section !== "pose") return null;
   if (item.mutex === "sex_act") return "sex";
   if (item.mutex === "clothes_action") return "flash";
+  // 誘惑組只有「曖昧情境」算誘惑；其他小分類（手持物、小動作、比手勢…）是一般動作，不抬尺度（2026-11-30）。
+  if (item.group === "tease") return item.sub === "pose_situ" ? "tease" : null;
   return SHOWN_HEAT_ORDER.includes(item.group) ? item.group : null;
 }
 export function shownHeatOf(lex, tags) {
@@ -5473,7 +5430,40 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const mPre = { idx: mIdx, taken: mutexTaken };
 
   const ctx = pinContext(lex, pinned);
-  const heat = chooseHeat(groupHeatSettings(lex, settings), pinned, lex, rand, ctx);
+  // ---- 尺度：先定這張補哪幾個姿勢格，再由格子和池子決定方向（2026-11-30 專案主，尺度框拿掉）----
+  // 「不補」的段、選格（數字低於自由補門檻）的段、隨機挑格：這幾樣原本在下面定，搬上來，方向要用到。
+  const zeroSections = new Set(QUOTA_SECTIONS.filter((s) => settings.counts && Number(settings.counts[s]) === 0));
+  // 選格開了「隨機」的段：這一張先用種子派生的亂數挑好補哪幾格（主亂數不多吃，固定種子可重現）。
+  const skelRand = mulberry32(((Number(seed) >>> 0) ^ 0x2c1b3c6d) >>> 0);
+  // 分級擋掉的尺度格（全年齡的走光、性愛）不當候選：不然隨機挑到它，那一格永遠補不出來。
+  const blockedHeatKeys = HEAT_CELLS.filter((c) => heatCellBlocked(settings, c)).map((c) => `pose:${c}`);
+  const skelSettings = blockedHeatKeys.length ? { ...settings, offGroups: [...(settings.offGroups || []), ...blockedHeatKeys] } : settings;
+  const litNow = new Map(Object.keys(SKELETON).map((section) => [section, skeletonDraw(skelSettings, section, skelRand)]));
+  const selectedSlots = new Map(Object.keys(SKELETON)
+    .filter(section => !zeroSections.has(section) && Number(settings.counts?.[section]) < skeletonCap(section))
+    .map(section => [section, new Set(litNow.get(section))]));
+  // 這張挑到的尺度格：選格模式就是挑到的格子裡的尺度格；自由補（姿勢 ≥ 5）從亮著、沒被分級擋的尺度格平均挑一個；
+  // 姿勢不補（0）就沒有。
+  const poseSel = selectedSlots.get("pose");
+  let pickedHeatCells = [];
+  if (!zeroSections.has("pose")) {
+    if (poseSel) pickedHeatCells = HEAT_CELLS.filter((c) => poseSel.has(`pose:${c}`));
+    else {
+      const cands = heatCellsLit(settings).filter((c) => !heatCellBlocked(settings, c));
+      const heatRand = mulberry32(((Number(seed) >>> 0) ^ 0x7e3a91c5) >>> 0);
+      if (cands.length) pickedHeatCells = [cands[Math.floor(heatRand() * cands.length)]];
+    }
+  }
+  // 方向＝挑到的尺度格和池中姿勢牌（過了 hardban、分級）裡最高的一級。都沒有＝不帶方向（heatDir null），
+  // 過濾牌的時候照「活動」的規則（不露骨），但不強制補活動姿勢。
+  let dirIdx = Math.max(-1, ...pickedHeatCells.map((c) => SHOWN_HEAT_ORDER.indexOf(c)));
+  for (const t of pinned) {
+    if (NEVER_DRAW.has(t)) continue;
+    const h = shownHeatOfItem(lex.byTag.get(t));
+    if (h) dirIdx = Math.max(dirIdx, SHOWN_HEAT_ORDER.indexOf(h));
+  }
+  const heatDir = dirIdx < 0 ? null : SHOWN_HEAT_ORDER[dirIdx];
+  const heat = heatDir || "activity";
   const era = chooseEra(settings, pinned, lex, rand, ctx);
   let allow = () => true;
   const rawCommit = makeCommit(lex, used, mutexTaken, banned, era, (item) => allow(item),
@@ -5485,19 +5475,22 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 閘門下在 commit：只擋引擎自己要補的（random／era_anchor／repair）。
   // 釘選走 forcePin 不經過這裡；釘選 implies／bind 帶上來的、必抽、人物（subject 不在
   // QUOTA_SECTIONS）、畫質字都照舊。
-  const zeroSections = new Set(QUOTA_SECTIONS.filter((s) => settings.counts && Number(settings.counts[s]) === 0));
   // 補抽種類的開關：同一道閘門細到「段:種類」。以前「姿勢 1」照樣補五格；
   // 現在數字低於自由補抽門檻時，只補 skeletonLit() 選中的種類。
   // 獨立擲骰（天氣、坐臥面、背景、種族…）也受同樣限制。
   // 選格只約束引擎自己補的牌；釘選、指定必抽與它們的必要相依仍保留。
   // 不再用尺度為性愛／走光／裸身／其他道具開後門。
-  // 選格開了「隨機」的段：這一張先用種子派生的亂數挑好補哪幾格（主亂數不多吃，固定種子可重現）。
-  const skelRand = mulberry32(((Number(seed) >>> 0) ^ 0x2c1b3c6d) >>> 0);
-  const litNow = new Map(Object.keys(SKELETON).map((section) => [section, skeletonDraw(settings, section, skelRand)]));
-  const selectedSlots = new Map(Object.keys(SKELETON)
-    .filter(section => !zeroSections.has(section) && Number(settings.counts?.[section]) < skeletonCap(section))
-    .map(section => [section, new Set(litNow.get(section))]));
-  const offKeysOf = supplementKindKeys;
+  // （zeroSections、skelRand、litNow、selectedSlots 在上面定尺度時已經算好。）
+  let groupGateWantedRef = null;
+  const groupGateWanted = () => groupGateWantedRef;
+  // 誘惑格（2026-11-30 專案主）：沒勾群組時只抽「曖昧情境」（sub pose_situ）。誘惑組其他小分類（手持物、小動作、
+  // 比手勢…）是一般動作，不算誘惑格；使用者勾的群組裡的照算（要別的誘惑動作就到卡冊建群組）。
+  const teaseCellItem = (it) => it.sub === "pose_situ" || (groupGateWanted() !== null && groupGateWanted().has(it.tag));
+  const offKeysOf = (it) => {
+    const keys = supplementKindKeys(it);
+    if (it && it.section === "pose" && it.group === "tease" && !teaseCellItem(it)) return keys.filter((k) => k !== "pose:tease");
+    return keys;
+  };
   const ENGINE_FILL = new Set([SOURCES.random, SOURCES.era_anchor, SOURCES.repair]);
   // 卡片群組（web6/card-groups.js 抽牌前解析成 settings.groupPools）：某一段有群組時，群組有放牌的
   // 小類只從群組挑；群組沒放的小類照常從整個詞庫補。閘門跟「不補」同一道，只擋引擎自己隨機補的
@@ -5506,6 +5499,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 勾了群組的牌跟釘選一樣是使用者明講要的：不受場景的服裝限制（臥室裡的比基尼、浴場裡的群組衣服）。
   // 分級、尺度、性別、廢字簍、互斥、時代照擋 —— 只放寬「這個場合不該穿」那一類（2026-11-19 專案主選的）。
   const groupWanted = groupGate ? new Set([...groupGate.values()].flatMap((g) => [...g.tags])) : null;
+  groupGateWantedRef = groupWanted;
   const sceneFree = (tag) => pinned.has(tag) || (groupWanted !== null && groupWanted.has(tag));
   // 每一格（groupSlotKey）的狀態：claimed＝群組先上時放進了群組的牌，這一格之後只收群組的；
   // failed＝群組先上時這一格群組的牌一張都放不進去（被尺度、分級、時代、性別、封鎖、互斥、相依字擋掉），
@@ -5830,6 +5824,12 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     // 逐字指紋不變，而每張快 29%（與 HEAD 交錯跑三輪取中位數）。
     // 守衛在 test_draw_baseline.mjs：指紋一條、順序三條。
     if (!heatOk(item, heat) || !gateOk(item, female, male)) return false;
+    // 尺度格的上限（2026-11-30 專案主：走光可抽誘惑、活動，不能抽性愛；誘惑不能抽走光…）：
+    // 引擎補的姿勢不能比這張的方向高；沒有方向時尺度姿勢都不補，只補身體、表情、鏡頭、視線。釘的不受限。
+    if (item.section === "pose" && !pinned.has(item.tag)) {
+      const h = shownHeatOfItem(item);
+      if (h && SHOWN_HEAT_ORDER.indexOf(h) > dirIdx) return false;
+    }
     // 必抽（opts.skipEra）只繞過時代這一關。互斥、尺度、性別、物理支撐照擋。
     if (!(opts && opts.skipEra) && !eraOk(item, era)) return false;
     for (const g of extraMutex(item)) {
@@ -8247,7 +8247,16 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   fillSlot("pose", "gaze");
   fillSlot("pose", "expression");
   const hasSexAct = someUsed((it) => it.mutex === "sex_act" || it.tag === "sex");
-  if (heat !== "sex" && !hasSexAct) fillSlot("pose", "activity", sportActivityPrefer() || undefined);
+  // 尺度格各保證一張（2026-11-30）：挑到活動格才補活動；挑到誘惑格補一張誘惑（曖昧情境或群組裡的）。
+  if (pickedHeatCells.includes("activity") && !hasSexAct) fillSlot("pose", "activity", sportActivityPrefer() || undefined);
+  if (pickedHeatCells.includes("tease") && !someUsed((it) => it.section === "pose" && offKeysOf(it).includes("pose:tease"))) {
+    const gp = groupGate && groupGate.get("pose");
+    const fromGroup = gp ? mPool(gp.items).filter((it) => it.group === "tease" && allow(it)) : [];
+    if (!(fromGroup.length && takeFromPool(fromGroup, 1, rand, commit, null, allow, mPre))) {
+      const situ = mPool(lex.bySection.pose).filter((it) => it.group === "tease" && it.sub === "pose_situ" && allow(it));
+      takeFromPool(situ, 1, rand, commit, null, allow, mPre);
+    }
+  }
   const stampActProps = () => {
     for (const a of usedActs(used, lex)) {
       const props = ACT_PROP[a] || [];
@@ -8282,7 +8291,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     }
   };
   stampActProps();
-  if (heat === "flash") {
+  if (heat === "flash" || pickedHeatCells.includes("flash")) {
     const hasAct = someUsed((it) => it.mutex === "clothes_action" || it.group === "flash");
     if (!hasAct) {
       // 補抽時所有「現在成立」的走光動作放進同一個池子，衣服吻合的字權重 10。
@@ -9617,7 +9626,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     conflicts: contradictions(lex, positive),
     // 2026-11-30 審查 #13：混合的最終模式是 mixed，這裡就照它算（外層還會再覆寫一次時代名）。
     eraClash: eraMismatches(lex, pinned, eraMixDraw ? "mixed" : era),
-    heatClash: heatMismatches(lex, pinned, settings.heats),
+    heatClash: [],
     trace,
   };
 }
