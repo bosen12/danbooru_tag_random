@@ -7,7 +7,9 @@
 - cosine 最高的 24 張（lift ≥ 1.5，不收到處都有的字）；
 - 規則上有關的牌（附帶、誰帶它、親戚、同一格的牌），只要任一方向同標 ≥ 2% 就留，讓頁面能標出
   「規則說互斥、Danbooru 卻常一起標」。
-永遠不抽的字（HARD_BANNED）和禁用角色不收：不當牌、也不出現在別張的清單裡。
+範圍跟 related_tags.json 一樣：詞庫＋禁用角色＋永遠不抽的字（crawl_tags）。
+2026-11-30 專案主：永遠不抽的字（HARD_BANNED）和禁用角色資料照算、照存，只在顯示時擋
+（tagmap.js 的 visible() 比對 HARD_BANNED＋characterBan），跟 related_tags.json 同一套做法。
 
 用法：python scripts/build_tag_map.py            # 寫 tagmap/tag_links.json
 """
@@ -26,7 +28,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import related_from_dataset as rfd  # noqa: E402
-from fetch_related_tags import hard_banned  # noqa: E402
+from fetch_related_tags import crawl_tags  # noqa: E402
 
 OUT = ROOT / "tagmap" / "tag_links.json"
 TOP = 24
@@ -68,8 +70,7 @@ def capture_matrix() -> dict:
 def main() -> None:
     got = capture_matrix()
     data, co, col_of_tag, n_img = got["data"], got["co"], got["col_of_tag"], got["n_img"]
-    banned = hard_banned() | {str(t).lower() for t in data.get("characterBan") or []}
-    tags = [t["tag"] for t in data["tags"] if t["tag"] not in banned and t["tag"].lower() not in banned]
+    tags = list(dict.fromkeys(crawl_tags(data)))  # 詞庫＋禁用角色＋永遠不抽的字，資料照存、顯示才擋
     index = {t: i for i, t in enumerate(tags)}
     by = {t["tag"]: t for t in data["tags"]}
     cols = np.asarray([col_of_tag.get(t, -1) for t in tags], dtype=np.int64)
@@ -80,7 +81,7 @@ def main() -> None:
     # 規則上有關的：附帶（兩個方向）、親戚（兩個方向）、同一格。
     rule: dict[str, set[str]] = {t: set() for t in tags}
     for t in tags:
-        it = by[t]
+        it = by.get(t, {})
         for d in (it.get("implies") or []) + (it.get("bind") or []) + (it.get("kin") or []):
             if d in index:
                 rule[t].add(d)
@@ -90,14 +91,17 @@ def main() -> None:
         for m in ms:
             rule[m].update(x for x in ms if x != m)
 
-    sub = co[np.ix_(np.maximum(cols, 0), np.maximum(cols, 0))].astype(np.float64)
-    sub[~has, :] = 0
-    sub[:, ~has] = 0
+    # 一列一列取（一萬七千張的整張方陣要 2 GB）。
+    safe = np.maximum(cols, 0)
     links = []
     t0 = time.time()
     with np.errstate(divide="ignore", invalid="ignore"):
         for i, t in enumerate(tags):
-            row = sub[i]
+            if not has[i]:
+                links.append([])
+                continue
+            row = co[cols[i], safe].astype(np.float64)
+            row[~has] = 0
             if n[i] <= 0:
                 links.append([])
                 continue
