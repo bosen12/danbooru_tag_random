@@ -416,6 +416,37 @@ for (const pair of [["full nelson", "standing"], ["cowgirl position", "sitting"]
   ok("先釘室外再釘咖啡廳：室內不進池子、也不寫（讓路照舊）", !outCafe.has("indoors") && !onlyOut.has("indoors"), [...outCafe].join(", "));
 }
 
+// ---------- 顏色／花紋 × 款式是同一件（2026-11-30 專案主：西裝上衣和夾克顏色、帽子和帽子顏色…）
+// merge_lexicon.py 的 apply_attr_kin 寫成親戚：自己一起釘都留都寫；兩個顏色、不同種東西、沒穿的照舊互斥；
+// 那一格照舊只佔一件，隨機補牌不多補。
+{
+  const same = [["suit jacket", "black jacket"], ["beret", "black headwear"], ["top hat", "black hat"], ["sundress", "white dress"],
+    ["pleated skirt", "miniskirt"], ["black bikini", "string bikini"], ["knee boots", "brown footwear"], ["black jacket", "striped jacket"],
+    ["fur coat", "black coat"], ["pencil skirt", "black skirt"]];
+  const miss = [];
+  for (const [a, b] of same) {
+    for (const order of [[a, b], [b, a]]) {
+      const pool = pinAll(order);
+      const w = words(draw(pool, 11));
+      if (!pool.has(a) || !pool.has(b) || !w.has(a) || !w.has(b)) miss.push(order.join(" → "));
+    }
+  }
+  ok("顏色＋款式（西裝上衣＋黑夾克、貝雷帽＋黑色頭飾…）兩種順序都留、都寫", miss.length === 0, miss.join("、"));
+  const still = [["black jacket", "white jacket"], ["black jacket", "fur coat"], ["black hat", "hair ornament"],
+    ["torn shirt", "no shirt"], ["white dress", "school uniform"], ["brown suit", "one-piece swimsuit"]];
+  const leaked = still.filter(([a, b]) => { const p = pinAll([a, b]); return p.has(a) && p.has(b); });
+  ok("兩個顏色、不同種東西、沒穿的、swimsuit 不算 suit：照舊互斥", leaked.length === 0, leaked.map((x) => x.join(" + ")).join("、"));
+  let extra = 0;
+  for (let i = 0; i < 60; i++) {
+    const w = [...words(draw(new Set(["suit jacket"]), 700 + i))];
+    if (w.some((t) => /^(black|white|blue|red|grey|brown|green|pink|purple) jacket$/.test(t))) extra++;
+  }
+  ok("只釘西裝上衣：隨機補牌不在外套格多補一件顏色夾克（60 次）", extra === 0, `${extra}/60`);
+  // 只看衣著：姿勢那邊本來就有「拿著法杖 ~ 拿著武器」這種親戚，跟這條無關。
+  const notWorn = data.tags.filter((t) => t.section === "clothing" && (t.kin || []).some((k) => /^(no |holding |unworn )/.test(k)));
+  ok("衣著的親戚裡沒有「沒穿／拿著」的牌", notWorn.length === 0, notWorn.slice(0, 5).map((t) => t.tag).join("、"));
+}
+
 if (failed) {
   console.error(`\n${failed} failed`);
   process.exit(1);
