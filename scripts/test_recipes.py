@@ -68,6 +68,18 @@ ok("schema version 1", rec["schemaVersion"] == 1)
 got = recipes.get_recipe(rec["id"])
 ok("read back same positive", got["positive"] == "1girl, solo, kimono")
 ok("read back lora file", got["loras"][0]["file"].endswith("a.safetensors"))
+ok("old recipe keeps heats and omits shownHeat", rec["heats"] == ["tease", "flash", "sex"] and "shownHeat" not in rec and "shownHeat" not in recipes.reproduce_payload(rec), str(rec.get("shownHeat")))
+
+marked = recipes.save_recipe(sample(name="實際尺度", shownHeat="flash"))
+ok("shownHeat flash stored", marked.get("shownHeat") == "flash" and recipes.get_recipe(marked["id"])["shownHeat"] == "flash")
+ok("reproduce carries shownHeat", recipes.reproduce_payload(marked).get("shownHeat") == "flash")
+none_heat = recipes.save_recipe(sample(name="沒有尺度姿勢", shownHeat=None))
+ok("shownHeat null stored", "shownHeat" in none_heat and none_heat["shownHeat"] is None)
+ok("reproduce keeps null shownHeat", "shownHeat" in recipes.reproduce_payload(none_heat) and recipes.reproduce_payload(none_heat)["shownHeat"] is None)
+bad = recipes.save_recipe(sample(name="壞尺度", shownHeat="mixed"))
+ok("bad shownHeat becomes null", bad.get("shownHeat") is None, str(bad.get("shownHeat")))
+kept = recipes.save_recipe({"name": "只改名"}, rid=marked["id"])
+ok("update without shownHeat keeps flash", kept["id"] == marked["id"] and kept.get("shownHeat") == "flash" and kept["heats"] == ["tease", "flash", "sex"], str(kept.get("shownHeat")))
 
 named = recipes.save_recipe(sample(name="組合所有權", presetOwned={"id": "edo-kit", "tags": ["kimono", "obi"]}))
 ok(
