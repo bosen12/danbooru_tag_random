@@ -57,7 +57,9 @@ for (const [label, over] of [
   ok("素色背景上沒有人：不帶 scenery（比較像靜物）", !split(d.positive).includes("scenery") && split(d.positive).includes("white background"), d.positive);
   const d2 = drawOne(lex, base, new Set(["no humans", "bedroom", "red hair"]), new Set(), mulberry32(2), 2);
   const t2 = split(d2.positive);
-  ok("no humans 模式：場景的釘選留著、人物的釘選丟掉", t2.includes("bedroom") && !t2.includes("red hair"), d2.positive);
+  // 2026-11-30 專案主：池子裡的牌一律進圖。面板上 no humans 和人物牌本來就互相擠掉（applyPin，不受互斥開關影響），
+  // 只有直接把兩張交給引擎才會同時在池子裡，那就照寫。
+  ok("no humans 模式：場景的釘選留著，池子裡的人物牌也照寫", t2.includes("bedroom") && t2.includes("red hair"), d2.positive);
 }
 
 {

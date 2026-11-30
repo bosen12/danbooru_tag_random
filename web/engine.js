@@ -5257,12 +5257,12 @@ function cancelledDrawResult({ heat, era, female, male, people, seed }) {
  *
  * 借用 drawOne 的場景那一整套（場地、時代、室內外、日夜、光源、天氣、特效、背景格…），
  * 人物那幾段（長相、衣服、姿勢）張數設 0、情境只開「活動」—— 走光、性愛的強制規則都不會啟動；
- * 抽完再把所有在說人的字拿掉（卡司、傢俱、人群、只限男女的場景字…），前面放 no humans。
- * 背景不是素色的話再帶 scenery（素色背景上沒有人，比較像靜物，不是風景）。
+ * 前面放 no humans，收尾只移除引擎補的人物牌。沒有素色背景時可自動帶 scenery。
  * 尾巴照舊跟滑桿走（「滑桿說了算」那條）。
  */
 function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
-  const keepPins = new Set([...pinned].filter((t) => t !== NO_HUMANS && t !== "scenery" && !isPersonTag(lex, t)));
+  const keepPins = new Set(pinned);
+  keepPins.delete(NO_HUMANS);
   const mustDraw = {};
   for (const [k, v] of Object.entries((settings && settings.mustDraw) || {})) {
     if (k.startsWith("env:") || k.startsWith("quality:")) mustDraw[k] = v;
@@ -5272,23 +5272,48 @@ function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
     lex.data
   );
   inner.mustDraw = mustDraw;
-  const d = drawOne(lex, inner, keepPins, userBanned, rand, seed, { ...(opts || {}), [NO_HUMANS_INNER]: true });
+  // 2026-11-30 專案主：抽牌前解析好的場景群組要沿用，sanitizeSettings 只收存檔設定。
+  if (settings.groupPools?.env) inner.groupPools = { env: settings.groupPools.env };
+  // 2026-11-30 專案主：先擋掉會被無人物收尾拿掉的補牌，免得消耗相關牌或場景名額。
+  const innerBans = new Set([...userBanned, NO_HUMANS, "scenery"]);
+  for (const { tag } of lex.bySection.env) {
+    if (isPersonTag(lex, tag)) innerBans.add(tag);
+  }
+  if (inner.relatedFill.tags) {
+    inner.relatedFill.tags = inner.relatedFill.tags.filter((t) => !isPersonTag(lex, t));
+  }
+  const d = drawOne(lex, inner, keepPins, innerBans, rand, seed, { ...(opts || {}), [NO_HUMANS_INNER]: true });
   if (d.cancelled) return d;
   const sec = d.sections || {};
-  const env = (sec.env || []).filter((t) => !isPersonTag(lex, t));
-  const camera = (sec.pose || []).filter((t) => SCENERY_CAMERA.has(t));
+  // 2026-11-30 專案主：池中牌一律保留，場景規則只管引擎補的牌。
+  const inPool = (t) => keepPins.has(t);
+  const sceneTag = (t) => inPool(t) || !isPersonTag(lex, t);
+  const env = (sec.env || []).filter((t) => t !== "scenery" && sceneTag(t));
+  const pose = (sec.pose || []).filter(sceneTag);
+  const feature = (sec.feature || []).filter(inPool);
+  const clothing = (sec.clothing || []).filter(inPool);
   const solid = env.some((t) => lex.byTag.get(t)?.mutex === "background");
-  const subject = solid ? [NO_HUMANS] : [NO_HUMANS, "scenery"];
+  const pinnedScenery = inPool("scenery") && (sec.env || []).includes("scenery");
+  const autoScenery = !pinnedScenery && !solid && !userBanned.has("scenery") &&
+    !NEVER_DRAW.has("scenery") && !ratingBlocked(lex.byTag.get("scenery"), ratingOf(inner));
+  const subject = [NO_HUMANS];
+  if (pinnedScenery || autoScenery) subject.push("scenery");
+  subject.push(...(sec.subject || []).filter(inPool));
   const nsfw = sec.nsfw || [];
   const style = sec.style || [];
   const quality = sec.quality || [];
-  const positive = [...new Set([...subject, ...camera, ...env, ...nsfw, ...style, ...quality])];
+  const positive = [...new Set([...subject, ...feature, ...clothing, ...pose, ...env, ...nsfw, ...style, ...quality])];
+  // 2026-11-30 專案主：必抽報表照成品計數，收尾拿掉或補上的牌都要反映在 got。
+  const mustReport = (d.mustReport || []).map((m) => {
+    const matches = mustMatcher(lex, m.key, m.section, m.group);
+    return { ...m, got: positive.filter((t) => matches(lex.byTag.get(t))).length };
+  });
   let trace = d.trace;
   if (trace) {
     const final = new Set(positive);
     const kept = (trace.kept || []).filter((e) => final.has(e.tag));
     kept.unshift({ tag: NO_HUMANS, status: "kept", source: "pin", stage: "pin" });
-    if (subject.includes("scenery")) kept.splice(1, 0, { tag: "scenery", status: "kept", source: "implies", stage: "pin", parent: NO_HUMANS });
+    if (autoScenery) kept.splice(1, 0, { tag: "scenery", status: "kept", source: "implies", stage: "pin", parent: NO_HUMANS });
     trace = { ...trace, kept };
   }
   return {
@@ -5297,8 +5322,8 @@ function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
     female: false,
     male: false,
     people: 0,
-    mustReport: (d.mustReport || []).filter((m) => m.section === "env" || m.section === "quality"),
-    sections: { quality, style, subject, feature: [], pose: camera, clothing: [], env, nsfw },
+    mustReport,
+    sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
     shadowViolations: [],
     conflicts: contradictions(lex, positive),

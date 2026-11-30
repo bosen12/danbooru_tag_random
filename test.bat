@@ -347,6 +347,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+call node scripts\test_no_humans_pool.mjs || exit /b 1
 echo == quiz ==
 call node scripts\test_quiz.mjs
 if errorlevel 1 (
