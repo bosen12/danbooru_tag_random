@@ -8,7 +8,7 @@
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
-import { applyPin, autoBannedFromPins, contradictions, defaultSettings, drawOne, indexLexicon, mulberry32 } from "../web/engine.js";
+import { applyPin, autoBannedFromPins, contradictions, defaultSettings, drawOne, indexLexicon, mulberry32, ratingBlocked } from "../web/engine.js";
 import { HARD_BAN } from "../web/rules/hardban.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -383,6 +383,37 @@ for (const pair of [["full nelson", "standing"], ["cowgirl position", "sitting"]
   const off = pinAll(["pom pom beanie"]);
   const offHat = applyPin(lex, off, new Set(), "hat", { companions: false }).pinned;
   ok("附帶關掉也一樣：絨球毛帽、帽子都留", offHat.has("pom pom beanie") && offHat.has("hat"), [...offHat].join(", "));
+}
+
+// ---------- 2026-11-30 Astra 審查 #1、#2
+{
+  // #1 分級擋掉的附帶不從附帶鏈寫回來（全年齡 38 條、敏感 32 條根牌合法、直接附帶被擋）。
+  const leaks = [];
+  for (const rating of ["general", "sensitive"]) {
+    const rs = { ...s, rating };
+    for (const it of data.tags) {
+      if (ratingBlocked(it, rating)) continue;
+      for (const d of [...(it.implies || []), ...(it.bind || [])]) {
+        if (!byTag.has(d) || !ratingBlocked(byTag.get(d), rating)) continue;
+        if (words(draw(new Set([it.tag]), 3, rs)).has(d)) leaks.push(`${rating}: ${it.tag} → ${d}`);
+      }
+    }
+  }
+  ok("分級擋掉的附帶不寫回（全年齡釘黑項圈不出項圈）", leaks.length === 0, leaks.slice(0, 5).join("、"));
+  // #2 室內外讓路只管引擎要補的：池子裡的室內照寫（互斥關、附帶開關兩種、三種放牌順序）。
+  const zero = { subject: 0, feature: 0, pose: 0, clothing: 0, env: 0 };
+  const miss = [];
+  for (const companions of [false, true]) {
+    for (const order of [["cafe", "indoors", "outdoors"], ["cafe", "outdoors", "indoors"], ["outdoors", "cafe", "indoors"]]) {
+      const pool = order.reduce((p, t) => applyPin(lex, p, new Set(), t, { keepMutex: true, companions }).pinned, new Set());
+      const w = words(draw(pool, 1, { pinMutex: false, pinCompanions: companions, counts: zero }));
+      for (const t of pool) if (!w.has(t)) miss.push(`附帶${companions ? "開" : "關"} ${order.join("→")}：少 ${t}`);
+    }
+  }
+  ok("互斥關：咖啡廳＋室內＋室外，池子裡三張都寫", miss.length === 0, miss.join("、"));
+  const outCafe = pinAll(["outdoors", "cafe"]);
+  const onlyOut = words(draw(outCafe, 1, { counts: zero }));
+  ok("先釘室外再釘咖啡廳：室內不進池子、也不寫（讓路照舊）", !outCafe.has("indoors") && !onlyOut.has("indoors"), [...outCafe].join(", "));
 }
 
 if (failed) {

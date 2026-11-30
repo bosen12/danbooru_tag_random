@@ -5614,7 +5614,12 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         // 附帶讓路（跟 applyPin 同一條）：使用者釘了一張跟根牌是一家的同格牌，這張附帶就不帶。
         if (!pinned.has(d) && settings.pinMutex !== false && yieldsToPinnedKin(lex, origin, d, pinned)) continue;
         // 兩邊都行的場地：使用者已經釘了另一側，就不要把詞庫的室內／室外再補進來。
-        if (keepPlaceSide(tag, d, (other) => pinned.has(other) || used.has(other))) continue;
+        // 那一側自己也在池子裡就照寫（2026-11-30 Astra 審查：互斥關、咖啡廳＋室內＋室外，室內被這裡跳過、
+        // 又因為是咖啡廳帶的當不了根，池子上看得到卻沒寫出）。
+        if (!pinned.has(d) && keepPlaceSide(tag, d, (other) => pinned.has(other) || used.has(other))) continue;
+        // 分級擋掉的附帶不寫（2026-11-30 Astra 審查：全年齡釘黑項圈，被擋的項圈從附帶鏈寫回來）。
+        // 釘選本身在上面 sfw 那段已經濾過；這裡擋的是根牌合法、帶出來的那張不合法。
+        if (sfw && blockedByRating(lex.byTag.get(d))) continue;
         if (banned.has(d) && !pinned.has(d)) continue;
         if (!pinned.has(d) && era && !depAllowed(lex, d, era)) continue;
         const di = lex.byTag.get(d);
