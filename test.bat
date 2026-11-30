@@ -148,6 +148,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+call node scripts\test_heat_cells.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == tab sync ==
 call node scripts\test_tab_sync.mjs
 if errorlevel 1 (

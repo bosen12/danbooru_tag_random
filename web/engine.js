@@ -5446,7 +5446,19 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 姿勢不補（0）就沒有。
   const poseSel = selectedSlots.get("pose");
   let pickedHeatCells = [];
-  if (!zeroSections.has("pose")) {
+  let legacyDir = null;
+  // 沒經過 sanitizeSettings（沒有 heatCellsV）、還帶舊尺度框 heats 的設定：測試、腳本直接呼叫引擎。照它擲方向
+  // （舊的權重、主亂數，分級擋掉的拿掉）。墨池、疊印台、手機、MCP、配方都先經過 sanitizeSettings，不會走這裡。
+  const legacyHeats = settings.heatCellsV !== 1 && Array.isArray(settings.heats) && settings.heats.length
+    ? HEATS.filter((h) => settings.heats.includes(h)) : null;
+  if (legacyHeats) {
+    let allowed = heatsAllowedByRating(legacyHeats, ratingOf(settings));
+    if (!allowed.length) allowed = ["tease"];
+    const w = {};
+    for (const h of allowed) w[h] = settings.weights && settings.weights[h] > 0 ? settings.weights[h] : 1;
+    legacyDir = pickWeighted(w, rand) || allowed[0];
+    if (!zeroSections.has("pose")) pickedHeatCells = [legacyDir];
+  } else if (!zeroSections.has("pose")) {
     if (poseSel) pickedHeatCells = HEAT_CELLS.filter((c) => poseSel.has(`pose:${c}`));
     else {
       const cands = heatCellsLit(settings).filter((c) => !heatCellBlocked(settings, c));
@@ -5456,7 +5468,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   }
   // 方向＝挑到的尺度格和池中姿勢牌（過了 hardban、分級）裡最高的一級。都沒有＝不帶方向（heatDir null），
   // 過濾牌的時候照「活動」的規則（不露骨），但不強制補活動姿勢。
-  let dirIdx = Math.max(-1, ...pickedHeatCells.map((c) => SHOWN_HEAT_ORDER.indexOf(c)));
+  let dirIdx = Math.max(-1, ...pickedHeatCells.map((c) => SHOWN_HEAT_ORDER.indexOf(c)), legacyDir ? SHOWN_HEAT_ORDER.indexOf(legacyDir) : -1);
   for (const t of pinned) {
     if (NEVER_DRAW.has(t)) continue;
     const h = shownHeatOfItem(lex.byTag.get(t));
@@ -5826,7 +5838,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (!heatOk(item, heat) || !gateOk(item, female, male)) return false;
     // 尺度格的上限（2026-11-30 專案主：走光可抽誘惑、活動，不能抽性愛；誘惑不能抽走光…）：
     // 引擎補的姿勢不能比這張的方向高；沒有方向時尺度姿勢都不補，只補身體、表情、鏡頭、視線。釘的不受限。
-    if (item.section === "pose" && !pinned.has(item.tag)) {
+    // 必抽、補相關牌是使用者明講要的，不受這個上限（跟釘選一樣）。
+    if (item.section === "pose" && !pinned.has(item.tag) && commitMeta.source !== SOURCES.must_draw && commitMeta.source !== SOURCES.related) {
       const h = shownHeatOfItem(item);
       if (h && SHOWN_HEAT_ORDER.indexOf(h) > dirIdx) return false;
     }
@@ -10036,8 +10049,7 @@ export function defaultSettings(data) {
     // 選格的「隨機」開關（2026-11-19 專案主要的）：開著的段可以亮好幾格，每張從裡面隨機挑「每段抽幾個」那麼多格。
     skelRandom: [],
     skelCands: {},
-    // 尺度格的設定版本：1＝尺度由姿勢的尺度格決定（2026-11-30）。沒有這欄的舊存檔，照舊的尺度框換算一次。
-    heatCellsV: 1,
+    // heatCellsV（尺度格的設定版本）只有 sanitizeSettings 的輸出才有：面板存的設定一律是新格式。
   };
 }
 
@@ -10138,14 +10150,13 @@ export function toggleHeatCell(settings, cell) {
 }
 
 /**
- * 舊存檔（沒有 heatCellsV）換算一次：使用者沒動過姿勢的格子（offGroups 沒有任何 pose:），尺度格照舊的尺度框亮；
- * 動過的照他亮的格子（他在選格裡點亮的活動、性愛就是他要的候選）。沒有舊尺度框也沒動過格子＝新的預設（誘惑、走光、性愛）。
+ * 舊存檔（沒有 heatCellsV）換算一次：舊的尺度框勾了哪幾種，尺度格就亮哪幾種（其他格子照舊）；沒有舊尺度框就照原本的格子。
  */
 function migrateHeatCells(raw, offGroups) {
   if (raw && raw.heatCellsV === 1) return offGroups;
-  if (offGroups.some((k) => k.startsWith("pose:"))) return offGroups;
   const old = Array.isArray(raw?.heats) ? raw.heats.filter((h) => HEAT_CELLS.includes(h)) : [];
-  const on = old.length ? old : ["tease", "flash", "sex"];
+  if (!old.length) return offGroups;
+  const on = old;
   return sanitizeOffGroups([...offGroups.filter((k) => !HEAT_CELL_KEYS.includes(k)), ...HEAT_CELLS.filter((c) => !on.includes(c)).map((c) => `pose:${c}`)]);
 }
 
