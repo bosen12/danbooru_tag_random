@@ -64,6 +64,10 @@ assert.equal(t('紅髮（red hair）・長相'), 'red hair · Appearance', 'The 
 assert.equal(t('牌組「$&紅髮」'), 'Deck “$&紅髮”', 'Replacement patterns in user content stay literal');
 assert.equal(t('尺度'), 'Content level', 'Content level and rating are different controls');
 assert.equal(t('分級'), 'Rating');
+assert.equal(t('每張從亮著的尺度挑一個。'), 'Each draw picks one enabled content level.');
+assert.match(t('全年齡不會有走光／性愛。開啟「不限制」即可選用。'), /General excludes exposure and sex/);
+assert.match(t('誘惑：沒勾到有誘惑牌的群組時只抽曖昧情境。要別的誘惑動作，到卡冊建立姿勢群組。'), /create a pose group/);
+assert.match(t('熄掉「誘惑」，換回基本格'), /Turn off Suggestive/);
 assert.equal(t('起手：雨夜街角'), 'Starter: ' + t('雨夜街角'), 'Starter announcements must be translated');
 assert.equal(t('已選試印 B，尚未生成圖片'), 'Proof B selected, no image generated yet');
 assert.equal(t('正在重新讀取圖片…'), 'Reloading image…', 'Image retries expose translated waiting feedback');
