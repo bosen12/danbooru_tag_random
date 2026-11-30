@@ -66,7 +66,9 @@ async function fixture(version,width,fuse,cards=0,initial='open'){
   await page.evaluate(async({version,cards,initial})=>{
     localStorage.setItem('style.hand',JSON.stringify(initial==='hidden'?[]:['alpha','beta']));localStorage.setItem('style.hand.open',JSON.stringify(initial==='open'));
     const {createHand}=await import('/'+version+'/hand.js');
-    window.hand=createHand({key:'style.hand',makeNode:t=>{const n=document.createElement('div');n.className='card';n.dataset.tag=t;n.textContent='Card '+t;return n;},inPool:()=>false,onPlay(){}});
+    // 托盤要共用的 store（2026-11-22 起）：讀寫 localStorage 的小替身。
+    const store=((k)=>({list:()=>JSON.parse(localStorage.getItem(k)||'[]'),set(v){localStorage.setItem(k,JSON.stringify(v));},onChange(){},has:(t)=>JSON.parse(localStorage.getItem(k)||'[]').includes(t)}))('style.hand');
+    window.hand=createHand({key:'style.hand',store,makeNode:t=>{const n=document.createElement('div');n.className='card';n.dataset.tag=t;n.textContent='Card '+t;return n;},inPool:()=>false,onPlay(){}});
     const wall=document.querySelector('#wall');for(let i=0;i<cards;i++){const shot=document.createElement('article');shot.className='shot';shot.innerHTML='<div class="shot-frame"><div class="shot-blank">No image</div></div><div class="shot-meta">seed '+i+'</div><div class="shot-cards"></div>';const fan=shot.lastElementChild;for(let j=0;j<24;j++){const n=document.querySelector('#sample').cloneNode(true);n.removeAttribute('id');n.dataset.tag='tag-'+i+'-'+j;fan.append(n);}wall.append(shot);}
     document.querySelector('#wall-empty').hidden=cards>0;document.querySelector('#wall-head').dataset.hasShots=String(cards>0);
   },{version,cards,initial});
