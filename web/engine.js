@@ -3940,7 +3940,9 @@ function chooseCast(lex, settings, pinned, banned, rand, ctx, heat) {
   ctx = ctx || pinContext(lex, pinned);
   const povLock = pinned.has("pov") || pinned.has("pov crotch");
   const forced = [];
-  for (const t of ["1girl", "2girls", "3girls", "4girls", "5girls", "6+girls", "1boy", "2boys", "3boys", "4boys", "6+boys"]) {
+  // 2026-11-30 專案主：釘選人數要含 5boys，以及 1other…6+others。漏了就會另外擲一組人、再補上 solo。
+  // 概括標籤（multiple girls／boys／others）不在這張鎖名單：有精確人數時人數以精確的那張為準。
+  for (const t of ["1girl", "2girls", "3girls", "4girls", "5girls", "6+girls", "1boy", "2boys", "3boys", "4boys", "5boys", "6+boys", "1other", "2others", "3others", "4others", "6+others"]) {
     if (pinned.has(t) && !banned.has(t)) forced.push(t);
   }
   let parts;
@@ -4971,7 +4973,7 @@ function takeFromPool(pool, count, rand, commit, prefer, allow, mPre) {
   return n;
 }
 
-export function reconcile(lex, used, female, male, people, pinned = new Set(), lockScene = true) {
+export function reconcile(lex, used, female, male, people, pinned = new Set(), lockScene = true, userBanned = null) {
   const order = { subject: 0, feature: 1, clothing: 2, pose: 3, env: 4 };
   const items = [...used].map(
     (t) => lex.byTag.get(t) || { tag: t, section: "env", layer: "normal" }
@@ -5062,7 +5064,9 @@ export function reconcile(lex, used, female, male, people, pinned = new Set(), l
   }
 
   if (people > 1) keep = keep.filter((i) => i.tag !== "solo" || pinned.has("solo"));
-  if (people === 1 && !keep.some((i) => i.tag === "solo")) {
+  // 2026-11-30 專案主：廢字簍裡的 solo 不能在收尾補回來。池子裡本來就有的不在這裡拿掉。
+  const soloBlocked = userBanned && userBanned.has && userBanned.has("solo") && !pinned.has("solo");
+  if (people === 1 && !keep.some((i) => i.tag === "solo") && !soloBlocked) {
     const solo = lex.byTag.get("solo");
     if (solo) keep.push(solo);
   }
@@ -9346,7 +9350,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   }
 
   const enteredUsed = tracer.enabled ? new Set(used) : used;
-  const kept = reconcile(lex, used, female, male, people, mustPins(), lockOn);
+  const kept = reconcile(lex, used, female, male, people, mustPins(), lockOn, userBanned);
 
   // NEEDS_CONTEXT 要在 reconcile **之後**再掃一次。
   //
@@ -9402,7 +9406,10 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   for (const t of cast) {
     if (kept.has(t) && !subject.includes(t)) subject.push(t);
   }
-  if (people === 1 && !subject.includes("solo") && (pinned.has("solo") || (!pinned.has("solo focus") && !subject.includes("solo focus")))) subject.push("solo");
+  // 2026-11-30 專案主：廢字簍裡的 solo／solo focus 不能在組提示詞時補回來。釘在池子裡的仍照寫。
+  const soloBlocked = userBanned && userBanned.has && userBanned.has("solo") && !pinned.has("solo");
+  const focusBlocked = userBanned && userBanned.has && userBanned.has("solo focus") && !pinned.has("solo focus");
+  if (people === 1 && !subject.includes("solo") && !soloBlocked && (pinned.has("solo") || (!pinned.has("solo focus") && !subject.includes("solo focus")))) subject.push("solo");
 
   for (const tag of kept) {
     const item = lex.byTag.get(tag);
@@ -9430,7 +9437,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   if (env.some((t) => CROWD_TAGS.has(t))) {
     const i = subject.indexOf("solo");
     if (i >= 0 && !pinned.has("solo")) subject.splice(i, 1);
-    if (people === 1 && !subject.includes("solo focus")) subject.push("solo focus");
+    if (people === 1 && !subject.includes("solo focus") && !focusBlocked) subject.push("solo focus");
   }
   // reconcile 在單人時會補回 solo。釘了單人焦點就是不要再寫 solo。
   if (subject.includes("solo focus") && !pinned.has("solo")) {
