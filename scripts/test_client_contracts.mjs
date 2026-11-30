@@ -1930,7 +1930,7 @@ const ALBUM_FIXTURE = [
           ok("疊印台改規則（分級、尺度、時代…）跟放牌一樣四張都丟背景執行緒（以前按下去 240ms）",
             /saveFuseSettings\(prev\);\s*(\/\/[^\n]*\n\s*)*retrialLater\(\);\s*renderAll\(\);\s*renderCase\(\);/.test(fuse6c));
           ok("疊印台放牌、撤回、清版連選中那張也丟背景執行緒（手機以前放一張牌 0.8 秒才動）；付印、付印鈕、看提示詞先在這邊抽完；版上不把已經上版的牌當影子",
-            /rowNotes\[suit\] = \{[\s\S]*?\n  retrialLater\(\);\n  renderAfterPlace\(events\);/.test(fuse6c) && !/^\s*retrialPicked\(\);/m.test(fuse6c) &&
+            /rowNotes\[suit\] = \{[\s\S]*?\r?\n  retrialLater\(\);\r?\n  renderAfterPlace\(events\);/.test(fuse6c) && !/^\s*retrialPicked\(\);/m.test(fuse6c) &&
               /function printNow\(\{ fresh = false \} = \{\}\) \{\s*ensurePicked\(\);/.test(fuse6c) && /function printAction\(btn\) \{\s*ensurePicked\(\);/.test(fuse6c) && /function showPos\(\) \{\s*ensurePicked\(\);/.test(fuse6c) &&
               fuse6c.includes("t.extra.filter((x) => regOf(x) === suit && !bed.pins.includes(x))") && fuse6c.includes("if (i === picked) pickedArrived();"));
           ok("偏好卡牌托盤：量不到字盒寬度（手機字盒收在面板裡）只重量、量到才重擺；標籤內容沒變不重寫（以前開頁十秒每 250ms 重擺一次）",
@@ -2186,16 +2186,22 @@ const ALBUM_FIXTURE = [
         }
         ok("models.css 的轉場、動畫也用時間 token", !motionRaw.length && !/cubic-bezier\(/.test(models), motionRaw.join(" | "));
       }
-      ok("回饋：分級擋掉的尺度點得到（aria-disabled），點了說為什麼、頂端分級亮一下；疊印台放牌擠掉別張時畫面上說、給撤回（web6、web7）",
+      ok("回饋：疊印台放牌擠掉別張時給撤回，web7 的尺度列保留分級提示",
         ["web6", "web7"].every((d) => {
           const app = readFileSync(join(ROOT, d, "app.js"), "utf8");
           const fuse = readFileSync(join(ROOT, d, "fuse.js"), "utf8");
           const cssText = readFileSync(join(ROOT, d, "styles.css"), "utf8");
+          if (!fuse.includes("replacedNote(tag, events);")) return false;
+          if (d === "web6") return fuse.includes('toastUndo(parts.join("；"));') && fuse.includes("function dropStaleUndo()");
           return app.includes("function explainBlockedHeat(h, btn, rating)") && fuse.includes("function explainBlockedHeat(h, btn, rating)") &&
             !app.includes("disabled: heatBlockedByRating(h, settings.rating),") && !fuse.includes("disabled: blocked || undefined,") &&
-            fuse.includes("replacedNote(tag, events);") && // 2026-10-17 web6 的撤回提示改走 toastUndo（只撤它講的那一步，撤過或又動過就收掉）；web7 還是舊寫法。
-            (d === "web6" ? fuse.includes('toastUndo(parts.join("；"));') && fuse.includes("function dropStaleUndo()") : fuse.includes('toast(parts.join("；"), { action: { label: "撤回", run: undo } });')) &&
+            fuse.includes('toast(parts.join("；"), { action: { label: "撤回", run: undo } });') &&
             cssText.includes(".segmented.is-hint {") && cssText.includes('.chip-toggle[aria-disabled="true"] {');
+        }));
+      ok("墨池與疊印台透過共用姿勢選格調整尺度",
+        ["app.js", "fuse.js"].every((file) => {
+          const js = readFileSync(join(ROOT, "web6", file), "utf8");
+          return js.includes("skeletonPicker({") && !/effectiveHeats|withEffectiveHeats|settings\.heats|toggleHeat\(|explainBlockedHeat/.test(js);
         }));
       ok("排隊的成品也攤著牌（等前面的印完、排隊中），開始畫時牌合起來；畫框只拿自己那張圖，不會把手牌的插畫當成品圖拿掉（web6）",
         (() => {
@@ -2324,7 +2330,7 @@ const ALBUM_FIXTURE = [
           ['\n      ["Delete", "字盒的牌：丟進廢字簍（按 Z 撿回來）"],', ""],
           // 2026-10-27 web6 的卡冊：卡盒改成偏好卡牌（web7 照舊）。
           ['["B", "打開、收起偏好卡牌"]', '["B", "打開、收起卡盒"]'],
-        ].reduce((text, [a, b]) => text.replace(a, b), readFileSync(join(ROOT, "web6/keys-help.js"), "utf8")) === readFileSync(join(ROOT, "web7/keys-help.js"), "utf8") &&
+        ].reduce((text, [a, b]) => text.replace(a, b), readFileSync(join(ROOT, "web6/keys-help.js"), "utf8").replace(/\r\n/g, "\n")) === readFileSync(join(ROOT, "web7/keys-help.js"), "utf8").replace(/\r\n/g, "\n") &&
           ["web6", "web7"].every((d) =>
             [["app.js", "mochi"], ["fuse.js", "fuse"], ["book.js", "book"], ["album.js", "album"]].every(([f, room]) => readFileSync(join(ROOT, d, f), "utf8").includes(`mountKeysHelp("${room}");`)) &&
             readFileSync(join(ROOT, d, "styles.css"), "utf8").includes(".mast-tools .help-btn {")
