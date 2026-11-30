@@ -2608,7 +2608,9 @@ const ALBUM_FIXTURE = [
       fuse.split(".print-float {\n")[1].split("}")[0].includes("env(safe-area-inset-right)"));
   ok("iPhone 主畫面：偏好卡牌托盤讓開底下的橫槓，讓位給操作列時不重複算安全區",
     card.includes("bottom: calc(10px + env(safe-area-inset-bottom));") && card.includes("bottom: calc(8px + env(safe-area-inset-bottom));") &&
-      card.includes(".go-float[data-show=\"true\"] ~ .fav-hand {\n  translate: -50% -62px;\n}"));
+      // 讓位那條規則：只用 translate 往上讓操作列的高度（2026-11-30 改成照操作列的間距算，不寫死 62px），
+      // 裡面不能再加安全區（bottom 已經算過）。位置和點不點得到由 test_hand_dock_browser 量。
+      (() => { const rule = card.split(".go-float[data-show=\"true\"] ~ .fav-hand {\n")[1]?.split("}")[0] || ""; return /translate: -50% calc\(/.test(rule) && !rule.includes("safe-area"); })());
   const haptic = read("web6/haptic.js");
   ok("iPhone 觸覺回饋：沒有 vibrate 時點一個看不見的 switch 開關（只在觸控螢幕），點擊不往外傳；三處震動都走它",
     haptic.includes('"switch" in HTMLInputElement.prototype') && haptic.includes('matchMedia("(pointer: coarse)")') &&
