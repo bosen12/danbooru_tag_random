@@ -80,6 +80,7 @@ import {
   scenePolicyOf,
   lockSceneOn,
   heatsAllowedByRating,
+  heatBlockedByRating,
 } from "./scene-policy.js";
 
 export {
@@ -10020,10 +10021,14 @@ export function defaultSettings(data) {
     // 補相關牌（更多規則，2026-11-28 專案主）：合成池的牌在 Danbooru 上常一起出現、相關度至少 dots 個點的牌，
     // 照相關度由高到低補，最多 max 張。哪幾張由網頁照關聯檔挑好、抽的時候放進 tags 帶進來（引擎不讀關聯檔）。
     relatedFill: { on: false, dots: 2, max: 3 },
-    offGroups: [],
+    // 姿勢的四個尺度格（活動、誘惑、走光、性愛）也照這份亮不亮：預設亮誘惑、走光、性愛（2026-11-30 專案主，
+    // 跟原本預設的「混合」同三種）。尺度框拿掉了，每張的方向由抽到的尺度格決定（見 HEAT_CELLS）。
+    offGroups: ["pose:activity"],
     // 選格的「隨機」開關（2026-11-19 專案主要的）：開著的段可以亮好幾格，每張從裡面隨機挑「每段抽幾個」那麼多格。
     skelRandom: [],
     skelCands: {},
+    // 尺度格的設定版本：1＝尺度由姿勢的尺度格決定（2026-11-30）。沒有這欄的舊存檔，照舊的尺度框換算一次。
+    heatCellsV: 1,
   };
 }
 
@@ -10088,10 +10093,51 @@ export function sanitizeSettings(raw, data) {
     mustDraw: sanitizeMustDraw(raw.mustDraw),
     relatedFill: sanitizeRelatedFill(raw.relatedFill),
     groups: sanitizeGroupPick(raw.groups),
-    offGroups: sanitizeOffGroups(raw.offGroups),
+    offGroups: migrateHeatCells(raw, sanitizeOffGroups(raw.offGroups)),
     skelRandom: sanitizeSkelRandom(raw.skelRandom),
     skelCands: sanitizeSkelCands(raw.skelCands),
+    heatCellsV: 1,
   };
+}
+
+/**
+ * 尺度格（2026-11-30 專案主）：尺度框拿掉，姿勢的四個格就是尺度。方向＝這張抽到的尺度格和池中姿勢牌裡最高的一級
+ * （活動 < 誘惑 < 走光 < 性愛）。亮不亮照 settings.offGroups 的 "pose:<格>"（跟選格同一份）。
+ */
+export const HEAT_CELLS = ["activity", "tease", "flash", "sex"];
+const HEAT_CELL_KEYS = HEAT_CELLS.map((c) => `pose:${c}`);
+
+/** 亮著的尺度格（不管分級）。 */
+export function heatCellsLit(settings) {
+  const off = new Set(settings?.offGroups || []);
+  return HEAT_CELLS.filter((c) => !off.has(`pose:${c}`));
+}
+
+/** 這一格被分級擋掉（全年齡不會有走光、性愛；開了「不限制」就不擋）。 */
+export function heatCellBlocked(settings, cell) {
+  return heatBlockedByRating(cell, ratingOf(settings));
+}
+
+/** 點一個尺度格：亮的熄掉、暗的亮起來。可以全熄（全熄＝不帶方向，只有身體／表情／鏡頭／視線）。回傳 { offGroups }。 */
+export function toggleHeatCell(settings, cell) {
+  if (!HEAT_CELLS.includes(cell)) return null;
+  const key = `pose:${cell}`;
+  const off = new Set(settings?.offGroups || []);
+  if (off.has(key)) off.delete(key);
+  else off.add(key);
+  return { offGroups: sanitizeOffGroups([...off]) };
+}
+
+/**
+ * 舊存檔（沒有 heatCellsV）換算一次：使用者沒動過姿勢的格子（offGroups 沒有任何 pose:），尺度格照舊的尺度框亮；
+ * 動過的照他亮的格子（他在選格裡點亮的活動、性愛就是他要的候選）。沒有舊尺度框也沒動過格子＝新的預設（誘惑、走光、性愛）。
+ */
+function migrateHeatCells(raw, offGroups) {
+  if (raw && raw.heatCellsV === 1) return offGroups;
+  if (offGroups.some((k) => k.startsWith("pose:"))) return offGroups;
+  const old = Array.isArray(raw?.heats) ? raw.heats.filter((h) => HEAT_CELLS.includes(h)) : [];
+  const on = old.length ? old : ["tease", "flash", "sex"];
+  return sanitizeOffGroups([...offGroups.filter((k) => !HEAT_CELL_KEYS.includes(k)), ...HEAT_CELLS.filter((c) => !on.includes(c)).map((c) => `pose:${c}`)]);
 }
 
 const WEIGHT_STEPS = [10, 11, 12, 13, 14, 15, 6, 7, 8, 9];
