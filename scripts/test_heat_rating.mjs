@@ -79,3 +79,26 @@ test("the untouched mixed preset and ratings that do not block heats stay as the
   for (let seed = 1; seed <= 16; seed++) both.add(drawWithSeed(lex, sensitive, new Set(), new Set(), seed).heat);
   assert.ok(both.has("activity") && both.has("sex"), [...both].join(","));
 });
+
+// 2026-11-30 專案主：成品標的尺度＝實際送出的姿勢牌最高級（engine.js shownHeatOf）。
+// 只看姿勢四組＋性行為格（性愛）、衣服動作格（走光）；一張都沒有就是 null（不標）。
+test("shownHeat follows the pose cards actually sent", () => {
+  const cases = [
+    ["1girl, solo, cowboy shot, cutting hair, plantar flexion, looking at hand, pout", "activity"],
+    ["1girl, solo, armpits, black bustier, cowboy shot, fallen down, spread armpit", "flash"],
+    ["1girl, solo, cross pasties, facing up, areola measuring", "sex"],
+    ["1girl, 1boy, sweater, cowboy shot, sweater pull, outdoors", "flash"],
+    ["1girl, (cowboy shot:1.2), (missionary:1.3)", "sex"],
+    ["1girl, solo, cowboy shot, smile", null],
+  ];
+  for (const [prompt, want] of cases) assert.equal(eng.shownHeatOfPrompt(lex, prompt), want, prompt);
+  // 引擎回傳：跟自己的提示詞算出來一樣；無人物模式也有這個欄位。
+  const settings = eng.sanitizeSettings({ rating: "explicit", heats: ["tease", "flash", "sex"] }, data);
+  for (let seed = 1; seed <= 20; seed++) {
+    const d = eng.drawOne(lex, settings, new Set(), new Set(), eng.mulberry32(seed), seed);
+    assert.equal(d.shownHeat, eng.shownHeatOf(lex, d.positive.split(", ")), `seed ${seed}`);
+  }
+  const nh = eng.drawOne(lex, settings, new Set(["no humans"]), new Set(), eng.mulberry32(3), 3);
+  assert.ok("shownHeat" in nh);
+  assert.equal(nh.shownHeat, eng.shownHeatOf(lex, nh.positive.split(", ")));
+});
