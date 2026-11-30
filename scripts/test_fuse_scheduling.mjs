@@ -391,7 +391,7 @@ if (process.argv.includes('--browser')) {
     try {
       browser = await pw.chromium.launch({ headless: true });
       for (const version of ['baseline', 'current']) {
-        const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+        const page = await browser.newPage({ colorScheme: "dark",  viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
         await page.addInitScript(() => { window.__draws = []; });
         const cdp = await page.context().newCDPSession(page);
         await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

@@ -63,7 +63,7 @@ const origin=`http://127.0.0.1:${server.address().port}`;
 const browser=await pw.chromium.launch({headless:true});
 const results={subsetBytes:manifest.bytes, sourceVersion:source.version, tests:[],pages:[]};
 try {
-  const uaPage=await browser.newPage();
+  const uaPage=await browser.newPage({ colorScheme: "dark" });
   const ua=await uaPage.evaluate(()=>navigator.userAgent);await uaPage.close();
   const baselineCss = process.env.FONT_BASELINE_CSS
     ? await readFile(process.env.FONT_BASELINE_CSS,'utf8')
@@ -84,7 +84,7 @@ try {
   for (const dpr of [1,1.25,2]) {
     const comparisons=[];
     for (const version of ['baseline','local']) {
-      const context=await browser.newContext({viewport:{width:1200,height:800},deviceScaleFactor:dpr});
+      const context=await browser.newContext({ colorScheme: "dark", viewport:{width:1200,height:800},deviceScaleFactor:dpr});
       const requested=[];
       await context.route('https://fonts.gstatic.com/**',async route=>{
         const bytes=await remote(route.request().url());requested.push({url:route.request().url(),bytes:bytes.length,gzipBytes:gzipSync(bytes).length});
@@ -157,7 +157,7 @@ try {
   // network/server services stubbed; no Comfy workflow or generation can run.
   for(const filename of ['index.html','fuse.html']) {
     // The Chiron assertion targets the Traditional Chinese edition.
-    const context=await browser.newContext({locale:'zh-TW',viewport:{width:1440,height:1000},deviceScaleFactor:1.25,reducedMotion:'reduce'});
+    const context=await browser.newContext({ colorScheme: "dark", locale:'zh-TW',viewport:{width:1440,height:1000},deviceScaleFactor:1.25,reducedMotion:'reduce'});
     const fontRequests=[];
     await context.route('https://fonts.googleapis.com/**',async route=>route.fulfill({body:'',contentType:'text/css'}));
     await context.route('https://fonts.gstatic.com/**',async route=>{fontRequests.push(route.request().url());await route.abort();});

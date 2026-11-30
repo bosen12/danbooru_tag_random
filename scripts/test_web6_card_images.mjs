@@ -50,7 +50,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await pw.chromium.launch({ headless: true });
 
 async function open(dpr, viewport = { width: 900, height: 700 }) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: dpr });
+  const page = await browser.newPage({ colorScheme: "dark",  viewport, deviceScaleFactor: dpr });
   await page.goto(origin + '/fixture');
   await page.evaluate(async (manifest) => {
     window.M = await import('/web6/card-images.js');

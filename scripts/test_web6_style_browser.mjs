@@ -60,7 +60,7 @@ for(const file of ['card.css','styles.css','fuse.css']){
   assert.deepEqual(declarations(await readFile(resolve(root,'web6',file),'utf8')),declarations(baseline.get(file).toString()),file+' declarations changed');
 }
 async function fixture(version,width,fuse,cards=0,initial='open'){
-  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});
+  const page=await browser.newPage({ colorScheme: "dark", viewport:{width,height:800},reducedMotion:'reduce'});
   await page.goto(`${origin}/fixture?v=${version}${fuse?'&fuse':''}`);
   assert.equal(await page.locator('#wall-head h2').innerText(),'成品','Fixture HTML must render UTF-8 text');
   await page.evaluate(async({version,cards,initial})=>{
@@ -115,7 +115,7 @@ try{
     assert.deepEqual(pair[1],pair[0],'Normal motion keyframes/options changed');results.normalMotion.push({width,keyframesEqual:true,animations:pair[1]});
   }
   if(!process.argv.includes('--perf-only'))for(const width of [390,1280]){
-    const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());
+    const page=await browser.newPage({ colorScheme: "dark", viewport:{width,height:800},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('https://**/*',r=>r.abort());
     await page.addInitScript(()=>{localStorage.setItem('mochi.hand.v1',JSON.stringify(['1girl']));localStorage.setItem('mochi.fuse.hand.v1',JSON.stringify(['1girl']));localStorage.setItem('mochi.settings.v1',JSON.stringify({rating:'general',n:1}));});
     await page.goto(origin+'/current/?debug');await page.waitForFunction(()=>window.mochi?.lib()&&document.querySelector('.fav-hand'));
     async function checkState(){const s=await page.evaluate(()=>{const h=document.querySelector('.fav-hand');return{exists:document.body.dataset.favHand,open:document.body.dataset.favHandOpen,actual:h.dataset.open==='true'&&h.dataset.hidden!=='true'};});assert.equal(s.exists,'true');assert.equal(s.open,String(s.actual));}

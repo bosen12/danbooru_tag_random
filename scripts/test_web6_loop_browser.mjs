@@ -98,7 +98,7 @@ const ok = (name, cond, detail = "") => {
 };
 const errors = [];
 async function context(n = 2) {
-  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+  const c = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
   await c.route(/\/api\/interrupt(?:\?|$)/, (r) => r.abort());
   await c.addInitScript((n) => {
     if (location.protocol !== "http:") return;

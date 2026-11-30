@@ -22,7 +22,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const origin=`http://127.0.0.1:${server.address().port}`,browser=await chromium.launch({headless:true}),results=[];
 try{
   for(const width of [320,393,640,768,1280,1920])for(const safe of (width<=640?[0,21,34]:[0])){
-    const page=await browser.newPage({viewport:{width,height:852},isMobile:width<=640,hasTouch:width<=640,reducedMotion:'reduce'});await page.route('https://**/*',r=>r.abort());
+    const page=await browser.newPage({ colorScheme: "dark", viewport:{width,height:852},isMobile:width<=640,hasTouch:width<=640,reducedMotion:'reduce'});await page.route('https://**/*',r=>r.abort());
     const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:0,right:0,bottom:safe,left:0}});
     await page.goto(origin+'/fixture');
     await page.evaluate(async()=>{localStorage.setItem('dock.hand',JSON.stringify(['alpha','beta']));localStorage.setItem('dock.hand.open','false');const {createHand}=await import('/web6/hand.js');window.hand=createHand({key:'dock.hand',makeNode:t=>{const n=document.createElement('div');n.className='card';n.textContent=t;return n;},inPool:()=>false,onPlay(){}});window.clicks=[];document.querySelectorAll('#go-float button').forEach(b=>b.addEventListener('click',()=>clicks.push(b.dataset.action)));await document.fonts.ready;});
