@@ -352,12 +352,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-call node scripts	est_no_humans_pool.mjs
+call node scripts\test_no_humans_pool.mjs
 if errorlevel 1 (
   pause
   exit /b 1
 )
-call node scripts	est_cast_counts.mjs
+call node scripts\test_cast_counts.mjs
 if errorlevel 1 (
   pause
   exit /b 1
