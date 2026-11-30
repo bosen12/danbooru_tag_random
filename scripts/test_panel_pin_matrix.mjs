@@ -122,7 +122,9 @@ if (DRAW_PART !== "rest") {
 // forcePin 或 reconcile 只要開始靜默吃 pin，這裡會直接列出詞與模式。
 {
   const misses = [];
-  const SCENE_DROP = new Set(["swimsuit under clothes", "underwear only"]);
+  // 2026-11-30 專案主：池子裡的牌一律進圖，場景規則只清引擎補的。以前放過的兩個字（淋浴時的只穿內衣、
+  // 衣服底下的泳裝）現在也要寫出來。
+  const SCENE_DROP = new Set();
   const BATH_SCENE = new Set(["showering", "bathing", "shared bathing", "bath", "bathtub", "bubble bath", "onsen", "ofuro", "bathhouse", "sauna", "shower (place)"]);
   let draws = 0;
   for (const mode of ["normal", "diverse", "weird"]) {

@@ -48,6 +48,16 @@ const put = (bed, ...tags) => tags.reduce((b, t) => placeCard(b, t, deps).bed, b
   ok("拿掉會回報連帶拿掉了哪些", gone.events[0].tags.length === 1 + carried.length);
 }
 
+/* ---------- 帶它上來的牌被換下，它因為也在新牌的附帶鏈上留著：改記成新牌帶的（2026-11-30 GPT Sol） ---------- */
+{
+  const b = put(emptyBed(), "tokyo", "shibuya (tokyo)", "new york city");
+  ok("東京、澀谷換成紐約：城市留著、記成紐約帶的", b.pins.includes("city") && b.carried.city === "new york city", JSON.stringify(b.carried));
+  const gone = removeCard(b, "new york city").bed;
+  ok("再拿掉紐約：城市、室外一起拿掉，不留孤兒", !gone.pins.includes("city") && !gone.pins.includes("outdoors"), gone.pins.join());
+  const both = put(emptyBed(), "shibuya (tokyo)", "city");
+  ok("澀谷＋城市（隔代同格）兩張都在版上", both.pins.includes("shibuya (tokyo)") && both.pins.includes("city"), both.pins.join());
+}
+
 /* ---------- 時代對不上 ---------- */
 {
   const eraOf = (t) => (t.era || []).filter((e) => e !== "any");

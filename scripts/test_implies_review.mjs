@@ -8,7 +8,7 @@
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
-import { applyPin, contradictions, defaultSettings, drawOne, indexLexicon, mulberry32 } from "../web/engine.js";
+import { applyPin, autoBannedFromPins, contradictions, defaultSettings, drawOne, indexLexicon, mulberry32 } from "../web/engine.js";
 import { HARD_BAN } from "../web/rules/hardban.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -268,7 +268,9 @@ for (const pair of [["full nelson", "standing"], ["cowgirl position", "sitting"]
   const pins = pinAll(["cooperative fellatio"]);
   // 2026-11-29：口部愛撫是合作口交自己的附帶，不能在疊印台上被誤報互斥。
   ok("釘合作口交：根牌和自己的附帶不算打架", contradictions(lex, [...pins], { pins: true }).length === 0);
-  ok("澀谷和未自動帶進池的城市仍互斥", contradictions(lex, ["shibuya (tokyo)", "tokyo", "city"], { pins: true }).some(([group]) => group === "place"));
+  // 2026-11-30 專案主＋GPT Sol：澀谷和城市兩張都在池子裡，就是使用者要的（城市不會被澀谷帶進池子），不再報衝突。
+  ok("澀谷、東京、城市都在池子裡不報同格衝突", !contradictions(lex, ["shibuya (tokyo)", "tokyo", "city"], { pins: true }).some(([group]) => group === "place"));
+  ok("澀谷配不在同一條鏈的城市（紐約）仍互斥", contradictions(lex, ["shibuya (tokyo)", "new york city"], { pins: true }).some(([group]) => group === "place"));
   let n = 0;
   for (let i = 0; i < 20; i++) if (words(draw(pins, 9300 + i, { heats: ["sex"] })).has("cooperative fellatio")) n += 1;
   ok("釘合作口交：池裡有它、20 張都寫", pins.has("cooperative fellatio") && n === 20, `${[...pins].join(", ")}；${n}/20`);
@@ -336,6 +338,51 @@ for (const pair of [["full nelson", "standing"], ["cowgirl position", "sitting"]
   const lexBad = indexLexicon(tweaked);
   const out = drawOne(lexBad, s, new Set(["sundress"]), new Set(), mulberry32(9990), 9990).positive.split(", ");
   ok(`引擎：附帶帶到 hardban 的字（${bad}）也不寫`, out.includes("sundress") && !out.includes(bad), out.join(", "));
+}
+
+// ---------- 隔代同格：同一條附帶鏈上的祖先和子孫（2026-11-30 專案主＋GPT Sol）
+// 兩張都釘：兩種順序都留著、都寫出、池子和抽完都不報衝突。只釘子孫：同格的隔代祖先照舊不寫。
+{
+  const gen = [];
+  for (const it of data.tags) {
+    const depth = new Map([[it.tag, 0]]);
+    const q = [it.tag];
+    while (q.length) {
+      const t = q.shift();
+      const x = byTag.get(t);
+      for (const d of [...(x?.implies || []), ...(x?.bind || [])]) if (!depth.has(d)) { depth.set(d, depth.get(t) + 1); q.push(d); }
+    }
+    for (const [anc, dep] of depth) {
+      const a = byTag.get(anc);
+      if (dep >= 2 && a && a.mutex && a.mutex === it.mutex && !HARD_BAN.includes(anc) && !HARD_BAN.includes(it.tag)) gen.push([it.tag, anc]);
+    }
+  }
+  // 名單變了就是詞庫多了新的隔代同格：看過再更新這個數字（2026-11-30：25 對，合作口交那條走副格不在內）。
+  ok("隔代同格的對數（變了要看一下新的是哪幾對）", gen.length === 25, `${gen.length}：${gen.map((p) => p.join(" → ")).join("、")}`);
+  const bad = [];
+  for (const [kid, anc] of gen) {
+    for (const order of [[kid, anc], [anc, kid]]) {
+      const pins = pinAll(order);
+      const w = words(draw(pins, 9600));
+      const clash = (list) => list.some(([, a, b]) => [a, b].includes(kid) && [a, b].includes(anc));
+      if (!pins.has(kid) || !pins.has(anc)) bad.push(`${order.join(" → ")}：池子少一張`);
+      else if (!w.has(kid) || !w.has(anc)) bad.push(`${order.join(" → ")}：提示詞少一張`);
+      else if (clash(contradictions(lex, [...pins], { pins: true })) || clash(draw(pins, 9600).conflicts)) bad.push(`${order.join(" → ")}：報衝突`);
+    }
+    if (words(draw(pinAll([kid]), 9601)).has(anc)) bad.push(`只釘 ${kid} 卻寫了 ${anc}`);
+  }
+  ok("隔代同格兩種順序都留著、都寫出、不報衝突；只釘子孫不寫祖先", bad.length === 0, bad.slice(0, 6).join("、"));
+  const nyc = pinAll(["shibuya (tokyo)", "city", "new york city"]);
+  ok("第三張不在同一條鏈的照常擠：澀谷＋城市再釘紐約，澀谷下去", !nyc.has("shibuya (tokyo)") && nyc.has("city") && nyc.has("new york city"), [...nyc].join(", "));
+  const hats = pinAll(["pom pom beanie", "hat", "beret"]);
+  ok("絨球毛帽＋帽子再釘貝雷帽：絨球毛帽下去，帽子（貝雷帽的親戚）留著", !hats.has("pom pom beanie") && hats.has("hat") && hats.has("beret"), [...hats].join(", "));
+  const tokyoFirst = pinAll(["tokyo", "shibuya (tokyo)"]);
+  ok("先釘東京（帶城市）再釘澀谷：東京直接帶的城市留著", tokyoFirst.has("city") && tokyoFirst.has("shibuya (tokyo)"), [...tokyoFirst].join(", "));
+  const auto = autoBannedFromPins(lex, pinAll(["shibuya (tokyo)"]));
+  ok("只釘澀谷：隨機補牌照舊不補城市", auto.has("city"));
+  const off = pinAll(["pom pom beanie"]);
+  const offHat = applyPin(lex, off, new Set(), "hat", { companions: false }).pinned;
+  ok("附帶關掉也一樣：絨球毛帽、帽子都留", offHat.has("pom pom beanie") && offHat.has("hat"), [...offHat].join(", "));
 }
 
 if (failed) {

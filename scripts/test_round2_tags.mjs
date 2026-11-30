@@ -314,7 +314,8 @@ const bare = base({
     weights: { tease: 1, flash: 0, sex: 0, activity: 0 },
     counts: { subject: 0, feature: 0, pose: 0, clothing: 0, env: 0 },
   }), pinsOf("swimsuit under clothes"), 31));
-  ok("swimsuit under clothes is removed when nothing is worn over it", !only.has("swimsuit under clothes") && !only.has("swimsuit"));
+  // 2026-11-30 專案主：池子裡的牌一律進圖（收尾規則只清引擎補的）。釘了就照寫，也不變成泳裝本身。
+  ok("pinned swimsuit under clothes stays even with nothing over it", only.has("swimsuit under clothes") && !only.has("swimsuit"));
   const layered = tagSet(draw(base({
     heats: ["tease"],
     weights: { tease: 1, flash: 0, sex: 0, activity: 0 },
@@ -327,7 +328,7 @@ const bare = base({
     weights: { tease: 1, flash: 0, sex: 0, activity: 0 },
     counts: { subject: 0, feature: 0, pose: 0, clothing: 0, env: 0 },
   }), pinsOf("swimsuit under clothes", "garter belt"), 33));
-  ok("a garter belt is not clothes over a swimsuit", garter.has("garter belt") && !garter.has("swimsuit under clothes"));
+  ok("pinned garter belt and swimsuit under clothes both stay", garter.has("garter belt") && garter.has("swimsuit under clothes"));
   const uw = defaultSettings(data);
   uw.girl = true;
   uw.rating = "explicit";
@@ -338,8 +339,9 @@ const bare = base({
   // 詞庫變大之後，淋浴從 seed 87 挪到 164，第六輪（2026-10-06）再挪到 155。規則沒變：淋浴會拿掉只穿內衣
   // （1～3000 顆種子裡抽到淋浴的 4 次都拿掉了）。
   const shower = tagSet(draw(uw, pinsOf("underwear only"), 155));
-  ok("a shower drops pinned underwear only, and the hidden swimsuit stays gone",
-    !shower.has("underwear only") && shower.has("showering") && !shower.has("swimsuit under clothes"));
+  // 2026-11-30 專案主：池子裡的牌一律進圖。淋浴也照寫釘的「只穿內衣」。
+  ok("a shower keeps pinned underwear only, and the hidden swimsuit stays gone",
+    shower.has("underwear only") && shower.has("showering") && !shower.has("swimsuit under clothes"), [...shower].join(", "));
 }
 
 {
