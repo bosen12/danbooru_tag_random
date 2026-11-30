@@ -8262,11 +8262,16 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const hasSexAct = someUsed((it) => it.mutex === "sex_act" || it.tag === "sex");
   // 尺度格各保證一張（2026-11-30）：挑到活動格才補活動；挑到誘惑格補一張誘惑（曖昧情境或群組裡的）。
   if (pickedHeatCells.includes("activity") && !hasSexAct) fillSlot("pose", "activity", sportActivityPrefer() || undefined);
-  if (pickedHeatCells.includes("tease") && !someUsed((it) => it.section === "pose" && offKeysOf(it).includes("pose:tease"))) {
+  // 已經有誘惑格的牌就不補：曖昧情境（或群組裡的），或使用者自己釘的、必抽要的誘惑姿勢（明講要的就算數，不再多補一張）。
+  const intentNow = mustPins();
+  if (pickedHeatCells.includes("tease") && !someUsed((it) => it.section === "pose" && (offKeysOf(it).includes("pose:tease") || (it.group === "tease" && intentNow.has(it.tag))))) {
     const gp = groupGate && groupGate.get("pose");
-    const fromGroup = gp ? mPool(gp.items).filter((it) => it.group === "tease" && allow(it)) : [];
+    const fromGroup = gp ? mPool(gp.items).filter((it) => it.group === "tease" && !(people >= 2 && soloSex(it.tag)) && allow(it)) : [];
     if (!(fromGroup.length && takeFromPool(fromGroup, 1, rand, commit, null, allow, mPre))) {
-      const situ = mPool(lex.bySection.pose).filter((it) => it.group === "tease" && it.sub === "pose_situ" && allow(it));
+      // 跟一般補姿勢同一套額外限制：手的構圖母題正常場景不自己補、多人不補單人的性愛字。
+      const situ = mPool(lex.bySection.pose).filter((it) =>
+        it.group === "tease" && it.sub === "pose_situ" &&
+        !(sceneMode === "normal" && HAND_MOTIF.has(it.tag)) && !(people >= 2 && soloSex(it.tag)) && allow(it));
       takeFromPool(situ, 1, rand, commit, null, allow, mPre);
     }
   }
@@ -10150,13 +10155,15 @@ export function toggleHeatCell(settings, cell) {
 }
 
 /**
- * 舊存檔（沒有 heatCellsV）換算一次：舊的尺度框勾了哪幾種，尺度格就亮哪幾種（其他格子照舊）；沒有舊尺度框就照原本的格子。
+ * 舊存檔（沒有 heatCellsV）換算一次：舊的尺度框勾了哪幾種，尺度格就亮哪幾種（其他格子照舊）；沒有舊尺度框時，
+ * 動過姿勢格的照原本的格子，沒動過的用預設（誘惑、走光、性愛）。
  */
 function migrateHeatCells(raw, offGroups) {
   if (raw && raw.heatCellsV === 1) return offGroups;
   const old = Array.isArray(raw?.heats) ? raw.heats.filter((h) => HEAT_CELLS.includes(h)) : [];
-  if (!old.length) return offGroups;
-  const on = old;
+  // 沒有舊尺度框：動過姿勢格的照他的格子，沒動過的（全新、空的設定）用預設（誘惑、走光、性愛）。
+  if (!old.length && offGroups.some((k) => k.startsWith("pose:"))) return offGroups;
+  const on = old.length ? old : ["tease", "flash", "sex"];
   return sanitizeOffGroups([...offGroups.filter((k) => !HEAT_CELL_KEYS.includes(k)), ...HEAT_CELLS.filter((c) => !on.includes(c)).map((c) => `pose:${c}`)]);
 }
 

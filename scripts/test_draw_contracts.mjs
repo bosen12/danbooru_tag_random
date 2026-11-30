@@ -597,7 +597,8 @@ if (DRAW_PART !== "rest") {
   const selfAdded = (d, keys) =>
     (d.trace?.kept || []).filter((k) => keys.includes(sectionGroup(k.tag)) && !["pin", "preset", "implies", "bind", "must_draw"].includes(k.source));
   const POSE = ["pose:body", "pose:face", "pose:camera", "pose:gaze", "pose:activity"];
-  const mk = (patch) => sanitizeSettings({ ...base, rating: "explicit", heats: ["tease"], ...patch }, data);
+  // heatCellsV 1：新格式的設定（尺度格已經在 offGroups 裡），不要再拿舊 heats 換算（2026-11-30 尺度格）。
+  const mk = (patch) => sanitizeSettings({ ...base, rating: "explicit", heats: ["tease"], heatCellsV: 1, ...patch }, data);
 
   ok("選格：sanitize 留有效種類，包含性愛", JSON.stringify(mk({ offGroups: ["pose:camera", "pose:sex", "bogus", 3] }).offGroups) === '["pose:camera","pose:sex"]', JSON.stringify(mk({ offGroups: ["pose:camera", "pose:sex"] }).offGroups));
 

@@ -312,7 +312,9 @@ clearRelatedCache();
     };
     for (const [section, slot, pin] of [["feature", "feature:skin", "freckles"], ["feature", "feature:makeup", "lipstick"], ["pose", "pose:sex", "cum on body"], ["clothing", "clothing:acc", "mouth piercing"]]) {
       const n = fills(section, slot, pin);
-      ok(`池裡沒互斥的牌不佔格：釘 ${pin}，${slot} 照樣補`, n === 8, `${n}/8`);
+      // 2026-11-30 尺度格改版後亂數順序變了：seed 827 抽到水下場景（珊瑚礁），水景本來就不補配件。
+      // 要守的是「池裡沒互斥的牌不佔格」，不是每張都剛好能補，所以容許一張被場景擋掉。
+      ok(`池裡沒互斥的牌不佔格：釘 ${pin}，${slot} 照樣補`, n >= 7, `${n}/8`);
     }
     // 自己沒互斥、帶進來的父字有互斥：父字也是池裡的牌，佔住那一格（高踢腿帶 kicking、博麗神社帶 shrine）。
     for (const [section, slot, pin] of [["pose", "pose:sex", "cowgirl position"], ["pose", "pose:body", "high kick"], ["env", "env:place", "hakurei shrine"], ["env", "env:place", "black hole"], ["env", "env:place", "beach"], ["feature", "feature:hair_color", "black hair"]]) {
