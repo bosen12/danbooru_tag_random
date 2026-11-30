@@ -31,6 +31,7 @@ import {
   supplementKindKeys,
   shownHeatOfPrompt,
 } from "./engine.js";
+import { heatSubOptionsOf } from "./heat-subs.js";
 import { skeletonPicker, poseHeatCellsLit, stepPickerSkeleton, settingsWithHeatCells } from "./skeleton-picker.js";
 import { compareThumb } from "./compare.js";
 import { watchGone, sweepGone } from "./gone.js";
@@ -2793,6 +2794,7 @@ function groupPicks() {
     poolTags: () => [...pool].filter((t) => !isCustomTag(t)),
     // 這張牌在目前的設定下一定抽不到（抽牌途中才決定的，例如場景、互斥，不算）。
     blocked: (t) => groupCardBlocked(t, settings),
+    heatSubs: () => heatSubOptionsOf(data),
   }));
 }
 

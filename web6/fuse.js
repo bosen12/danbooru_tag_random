@@ -32,6 +32,7 @@ import {
 import { drawWithSeed } from "./draw-with-seed.js";
 import { favChars, withFavChars, paintFavChar, paintFavChars, favZone, dropToFav, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty, favOnlyReason } from "./fav-chars.js";
 import { skeletonPicker, stepPickerSkeleton, settingsWithHeatCells } from "./skeleton-picker.js";
+import { heatSubsBox, heatSubOptionsOf } from "./heat-subs.js";
 import { compareThumb } from "./compare.js";
 import { ratingBlocked, ratingOf, RATING_LABEL } from "./rules/rating.js";
 import { mountRatingFree } from "./rating-free.js";
@@ -431,6 +432,8 @@ function setSettings(patch) {
   retrialLater();
   renderAll();
   renderCase();
+  // 規則視窗開著：人物、姿勢數改了，小分類的「抽不到」和「自動」的說明跟著更新。
+  rulesHeat?.sync();
 }
 
 /* ================= 試印：engine 真的會怎麼補 ================= */
@@ -4433,6 +4436,7 @@ function renderRating() {
 
 let ratingFreePaint = null;
 let rulesPicker = null;
+let rulesHeat = null;
 
 function segmented(label, options, current, onPick) {
   return el(
@@ -4517,6 +4521,9 @@ function openRules() {
   // 數字比骨架少時，那一段在步進器底下展開選格（skeleton-picker.js）。
   const picker = skeletonPicker({ settings: () => settings, save: (patch) => setSettings(patch) });
   rulesPicker = picker;
+  // 尺度格的小分類、每張幾張（跟墨池姿勢群組面板裡那一塊同一個元件；疊印台沒有群組面板，放在規則裡）。
+  const heatBox = heatSubsBox({ settings: () => settings, setSettings: (patch) => setSettings(patch), options: () => heatSubOptionsOf(data) });
+  rulesHeat = heatBox;
   let sheet = null;
   sheet = openSheet(
     "規則",
@@ -4561,9 +4568,10 @@ function openRules() {
           )
         )
       ),
-      picker.node
+      picker.node,
+      heatBox.box
     ),
-    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
+    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; if (rulesHeat === heatBox) rulesHeat = null; }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
   );
 }
 

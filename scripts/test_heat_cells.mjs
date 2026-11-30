@@ -96,3 +96,67 @@ test("pool cards raise the direction; pose 0 takes the direction from the pool o
     assert.equal(draw(zero, seed).shownHeat, null);
   }
 });
+
+test("heat-cell sub-categories: engine-filled poses only come from the ticked subs", () => {
+  const posesOf = (d) => d.positive.split(", ").map((t) => lex.byTag.get(t)).filter((it) => it?.section === "pose");
+  // 性愛只勾口交：補的性愛姿勢全是口交小分類（卡司要有男生，單人女生沒幾張口交牌）
+  const oral = S({ girl: true, boy: true, counts: { ...base.counts, pose: 6 }, offGroups: offExcept(["sex"]), poseHeatSubs: { sex: ["sex_oral"] } });
+  let hit = 0;
+  for (let seed = 1; seed <= N; seed++) {
+    const d = draw(oral, seed);
+    const sex = posesOf(d).filter((it) => it.group === "sex");
+    assert.ok(sex.every((it) => it.sub === "sex_oral"), `seed ${seed}: ${sex.map((it) => it.tag + "/" + it.sub)}`);
+    if (sex.length) hit++;
+  }
+  assert.ok(hit >= N * 0.75, `${hit}/${N}`);
+  // 誘惑只勾手持物：保證那張是手持物，曖昧情境不補，成品算誘惑
+  const hold = S({ counts: { ...base.counts, pose: 6 }, offGroups: offExcept(["tease"]), poseHeatSubs: { tease: ["pose_hold"] } });
+  let holds = 0;
+  for (let seed = 1; seed <= N; seed++) {
+    const d = draw(hold, seed);
+    const poses = posesOf(d);
+    assert.ok(!poses.some((it) => it.sub === "pose_situ"), `seed ${seed}: ${d.positive}`);
+    if (poses.some((it) => it.group === "tease" && it.sub === "pose_hold")) holds++;
+    assert.ok(d.shownHeat === null || rank(d.shownHeat) <= rank("tease"), `seed ${seed}: ${d.shownHeat}`);
+    if (poses.some((it) => it.sub === "pose_hold")) assert.equal(d.shownHeat, "tease");
+  }
+  assert.ok(holds >= N * 0.9, `${holds}/${N}`);
+  // 誘惑全不勾＝整組：手的位置也算誘惑
+  const whole = S({ poseHeatSubs: { tease: [] } });
+  assert.equal(eng.heatSubsOf(whole, "tease"), null);
+  assert.equal(eng.shownHeatOf(lex, ["hand on own hip"], eng.heatSubsOf(whole, "tease")), lex.byTag.get("hand on own hip")?.group === "tease" ? "tease" : null);
+  assert.equal(eng.heatSubsOf(S(), "tease").has("pose_situ"), true);
+  assert.deepEqual(eng.toggleHeatSub(S(), "tease", "pose_situ").poseHeatSubs.tease, []);
+  assert.deepEqual(eng.toggleHeatSub(S(), "sex", "sex_oral").poseHeatSubs.sex, ["sex_oral"]);
+});
+
+test("heat-cell card count range: auto keeps the old draw, a set range is both floor and ceiling", () => {
+  const sexCards = (d) => eng.heatCellCards(lex, d.positive.split(", "), "sex");
+  const mk = (extra) => S({ girl: true, boy: true, counts: { ...base.counts, pose: 6 }, offGroups: offExcept(["sex"]), ...extra });
+  assert.equal(eng.heatCountOf(S(), "sex"), null);
+  assert.deepEqual(eng.setHeatCount(S(), "sex", "min", 3).poseHeatCount.sex, [3, 3]);
+  assert.deepEqual(eng.setHeatCount(S({ poseHeatCount: { sex: [2, 3] } }), "sex", "max", 1).poseHeatCount.sex, [1, 1]);
+  assert.deepEqual(eng.clearHeatCount(S({ poseHeatCount: { sex: [2, 3] } }), "sex").poseHeatCount, {});
+  assert.deepEqual(S({ poseHeatCount: { sex: [3, 1], flash: [9, 9], activity: [2, 2], bogus: [2, 2] } }).poseHeatCount, { sex: [3, 3], flash: [4, 4] });
+  // 自動＝原本的抽法：跟沒有這個設定的同一顆種子逐字一樣
+  const auto = mk({});
+  const noKey = { ...auto };
+  delete noKey.poseHeatCount;
+  for (let seed = 1; seed <= 10; seed++) assert.equal(draw(auto, seed).positive, draw(noKey, seed).positive);
+  const capped = mk({ poseHeatCount: { sex: [1, 1] } });
+  const two = mk({ poseHeatCount: { sex: [2, 2] } });
+  const pool = mk({ poseHeatCount: { sex: [1, 3] }, poseHeatSpread: "pool" });
+  const seen = new Set();
+  for (let seed = 1; seed <= N; seed++) {
+    assert.equal(sexCards(draw(capped, seed)).length, 1, `capped seed ${seed}`);
+    const d2 = sexCards(draw(two, seed));
+    assert.equal(d2.length, 2, `two seed ${seed}: ${d2.map((i) => i.tag)}`);
+    assert.equal(new Set(d2.map((i) => i.sub)).size, 2, `spread seed ${seed}: ${d2.map((i) => i.tag + "/" + i.sub)}`);
+    const n = sexCards(draw(pool, seed)).length;
+    assert.ok(n >= 1 && n <= 3, `pool seed ${seed}: ${n}`);
+    seen.add(n);
+  }
+  assert.deepEqual([...seen].sort(), [1, 2, 3]);
+  // 「乳交（折疊）」帶上來的「乳交」不另外算一張
+  assert.equal(eng.heatCellCount(lex, ["folding paizuri", "paizuri"], "sex"), 1);
+});

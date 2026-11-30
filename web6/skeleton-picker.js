@@ -25,7 +25,7 @@ const POSE_BASIC = SKELETON.pose.map(([group]) => `pose:${group}`).filter((key) 
 const FREE_HEAT_NOTE = "每張從亮著的尺度挑一個。";
 const NO_HEAT_NOTE = "沒亮任何尺度：只補身體、表情、鏡頭、視線。";
 const RATING_NOTE = "全年齡不會有走光／性愛。開啟「不限制」即可選用。";
-const TEASE_NOTE = "誘惑：沒勾到有誘惑牌的群組時只抽曖昧情境。要別的誘惑動作，到卡冊建立姿勢群組。";
+const TEASE_NOTE = "誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。";
 
 const freePose = (settings) => Number(settings.counts?.pose) >= skeletonCap("pose");
 

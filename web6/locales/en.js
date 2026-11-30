@@ -18,7 +18,53 @@ const copy = String.raw`
 每張從亮著的尺度挑一個。|Each draw picks one enabled content level.
 沒亮任何尺度：只補身體、表情、鏡頭、視線。|No content levels are enabled. Only body pose, expression, camera and gaze are added.
 全年齡不會有走光／性愛。開啟「不限制」即可選用。|General excludes exposure and sex. Turn on No limit to enable these slots.
-誘惑：沒勾到有誘惑牌的群組時只抽曖昧情境。要別的誘惑動作，到卡冊建立姿勢群組。|Suggestive draws only suggestive situations unless a selected group contains suggestive cards. For other suggestive poses, create a pose group in the Card Book.
+誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。|Suggestive draws only suggestive situations by default. Tick other sub-categories under Sub-categories per content level (Ink Pool: pose group panel; Fuse Bed: bottom of Rules).
+尺度格的小分類|Sub-categories per content level
+每張從勾的小分類裡隨機抽；一個都不勾＝整組。勾了群組時，群組的牌優先。|Each draw picks from the ticked sub-categories. Nothing ticked means the whole level. Cards in selected groups always take priority.
+改回整組|Use whole group
+分級擋掉|Blocked by rating
+這格沒亮|Level off
+日常|Everyday
+娛樂表演|Entertainment
+運動|Sports
+玩水洗浴|Water & bathing
+姿態|Stance
+手的位置|Hand placement
+比手勢|Hand signs
+兩人互動|Two-person
+小動作|Gestures
+手持物|Holding
+曖昧情境|Suggestive situations
+掀拉脫|Lifting & pulling
+露出|Exposed
+走光姿勢|Exposing poses
+體位與情境|Positions
+口手足與磨擦|Oral, hands, feet & grinding
+自慰愛撫|Masturbation & fondling
+多人|Group
+射精|Ejaculation
+體液事後|Fluids & afterglow
+拘束支配|Bondage & domination
+內部視圖|Internal view
+觸手異種|Tentacles & monsters
+插入擴張|Insertion & stretching
+特殊癖好|Fetishes
+每張圖|Per image
+最少少一張|One fewer at least
+最少多一張|One more at least
+最多少一張|One fewer at most
+最多多一張|One more at most
+最少幾張|Minimum cards
+最多幾張|Maximum cards
+不同小分類優先|Mix sub-categories
+整池隨機|Random from all
+一張抽好幾張時，先挑還沒出現的小分類（口交＋射精），挑不到才同一種。|When a level draws several cards, it picks sub-categories not yet used first (oral + ejaculation), and repeats one only when nothing else fits.
+勾的小分類全部一起隨機抽：牌多的小分類比較常中，可能兩張同一種。|All ticked sub-categories are drawn together at random: larger ones come up more often, and two cards may share one.
+一格抽好幾張時|When a level draws several cards
+一格抽好幾張時怎麼挑|How to pick several cards in one level
+自動：姿勢設 0，這一格不抽|Auto: pose count is 0, so this level is not drawn
+現在的設定下抽不到（分級、人物、時代）|Not available with the current rating, cast or era
+勾的小分類在現在的設定下都抽不到（分級、人物或時代擋掉）：這格會空著。|None of the ticked sub-categories are available with the current rating, cast or era, so this level stays empty.
 自由補抽時由引擎補基本姿勢格。|The engine fills the basic pose slots in free draw mode.
 正在調整姿勢尺度格|Updating a pose content level
 姿勢尺度格已是指定狀態|The pose content level is already set as requested.
@@ -2449,6 +2495,12 @@ Hires 好了：{0}×{1}|Upscale ready · {0}×{1}
 已送 {0}・失敗 {1}|Sent {0} · failed {1}
 已送 {0}|Sent {0}
 {0}搜尋結果|{0} results
+{0}的小分類|{0} sub-categories
+自動：姿勢 {0} 個（自由補），張數不限|Auto: {0} poses (free draw), no limit
+自動：姿勢 {0} 個（選格），挑到這格時 1 張|Auto: {0} poses (slot picks), 1 card when this level is picked
+{0}（尺度格有調過）|{0} (content levels customized)
+每張固定 {0} 張|Exactly {0} per image
+每張隨機 {0}～{1} 張|{0}–{1} per image, at random
 {0}的比對方式|How {0} match
 拿掉 {0}|Remove {0!}
 最多 {0} 個|Up to {0}
