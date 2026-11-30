@@ -79,6 +79,7 @@ import {
   sceneModeOf,
   scenePolicyOf,
   lockSceneOn,
+  heatsAllowedByRating,
 } from "./scene-policy.js";
 
 export {
@@ -4053,7 +4054,13 @@ function groupCastCtx(lex, settings, ctx, heat, seed) {
 }
 
 function chooseHeat(settings, pinned, lex, rand, ctx) {
-  const enabled = HEATS.filter((h) => settings.heats.includes(h));
+  // 2026-11-30 審查 #5：候選先拿掉分級擋掉的，跟面板同一份（有效尺度 × 分級牆）。
+  // 全年齡的預設「混合」仍由 effectiveHeats 換成活動，這裡不動，直接呼叫 drawOne 的舊結果維持不變。
+  // 其餘組合（自己點了活動＋性愛再切全年齡）不能再擲到走光、性愛。全被擋住時退回誘惑，
+  // 跟下面空清單的退路、以及主站切分級留不住時一樣；權重仍只用留下的那幾檔（0 當 1）。
+  let enabled = HEATS.filter((h) => (settings.heats || []).includes(h));
+  const generalMixed = ratingOf(settings) === "general" && heatPresetOf(enabled) === "mixed";
+  if (!generalMixed) enabled = heatsAllowedByRating(enabled, ratingOf(settings));
   ctx = ctx || pinContext(lex, pinned);
   const fromPins = intersectOrUnion(ctx.heatLists);
   let allowed = enabled.length ? enabled : ["tease"];
@@ -5322,7 +5329,12 @@ export function drawOne(lex, settings, pinned, userBanned, rand, seed, opts) {
   eraMixDraw = !!(settings && settings.eraMix);
   try {
     const out = drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts);
-    if (eraMixDraw && out && typeof out === "object") out.era = "mixed";
+    if (eraMixDraw && out && typeof out === "object") {
+      out.era = "mixed";
+      // 2026-11-30 審查 #13：時代混合的最終模式是 mixed。衝突照這個算，
+      // 不能沿用內層隨機挑的底層時代（漢服配摩天樓不該報時代衝突）。
+      out.eraClash = eraMismatches(lex, pinned, out.era);
+    }
     return out;
   } finally {
     eraMixDraw = prev;
@@ -7737,12 +7749,14 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       }
       if (have >= want) continue;
       const indexed = (lex.bySub && lex.bySub.get(key)) || (lex.byGroup && lex.byGroup.get(key));
+      // 2026-11-30 審查 #10：mustAllow 的正常模式例外看來源是不是必抽。
+      // 先篩候選再改來源的話，必抽還被當成隨機，no nose 這類正常模式不自己補的字會被提前淘汰。
+      commitMeta.source = SOURCES.must_draw;
+      commitMeta.stage = STAGES.must_draw;
       const pool = mPool(indexed || lex.bySection[section].filter(inKey)).filter((item) =>
         mustAllow(item)
       );
       const before = new Set(used);
-      commitMeta.source = SOURCES.must_draw;
-      commitMeta.stage = STAGES.must_draw;
       takeFromPool(pool, want - have, rand, commit, null, mustAllow, mPre);
       commitMeta.source = SOURCES.random;
       commitMeta.stage = STAGES.fill;
@@ -9529,7 +9543,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     positive: positive.join(", "),
     shadowViolations,
     conflicts: contradictions(lex, positive),
-    eraClash: eraMismatches(lex, pinned, era),
+    // 2026-11-30 審查 #13：混合的最終模式是 mixed，這裡就照它算（外層還會再覆寫一次時代名）。
+    eraClash: eraMismatches(lex, pinned, eraMixDraw ? "mixed" : era),
     heatClash: heatMismatches(lex, pinned, settings.heats),
     trace,
   };
