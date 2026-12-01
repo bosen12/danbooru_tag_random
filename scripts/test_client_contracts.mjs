@@ -1707,6 +1707,10 @@ const ALBUM_FIXTURE = [
   const fuse6 = readFileSync(join(ROOT, "web6/fuse.js"), "utf8");
   // 別的分頁改了規則：規則視窗裡每段的選格列（亮暗、隨機開關）都對齊，不只姿勢（GPT Sol 第十七輪審查）。
   ok("疊印台跨分頁改規則：每段選格列都對齊", /onOtherTab\(FK\.settings[\s\S]{0,1600}rulesPicker\?\.update\(\);/.test(fuse6) && !/onOtherTab\(FK\.settings[\s\S]{0,1600}rulesPicker\?\.update\("pose"\)/.test(fuse6));
+  // GPT Sol 第二十輪審查：開著的規則視窗跟著別的分頁換尺寸、人物、時代、附帶；開著的群組面板跟著換勾選。
+  ok("疊印台跨分頁改規則：開著的規則視窗尺寸、人物、時代、附帶跟著換", /onOtherTab\(FK\.settings[\s\S]{0,1600}rulesSyncBasics\?\.\(\);/.test(fuse6) && fuse6.includes("pickSeg(whoSeg,") && fuse6.includes("pickSeg(companionsSeg,") && fuse6.includes("if (eraSel.value !== era) eraSel.value = era;"));
+  const gp6 = readFileSync(join(ROOT, "web6/group-picks.js"), "utf8");
+  ok("墨池跨分頁、伺服器換了群組勾選：膠囊和開著的群組面板都重畫", gp6.includes("return { pill, paint, refresh };") && gp6.includes("openRender?.();") && (app6.match(/groupPicksApi\?\.refresh\(\);/g) || []).length === 2);
   ok("墨池／疊印台：預覽交疊、成品載好才顯影", app6.includes('class: "shot-under"') && fuse6.includes('class: "pv-under"') && fuse6.includes('img.addEventListener("load", go, { once: true })'));
   ok("放大檢視：圖從卡片飛出去、關的時候飛回來，保底計時器不會搶到下一趟", boot.includes("flyToViewer(card);") && boot.includes("flyFromViewer(card);") && boot.includes("if (my === flyToken)") && bootCss.includes(".view-flyer"));
   ok("墨池合成池看得出關係：附帶、相剋（虛線＋一行說明）、指到一張牌相關的一起亮", app6.includes("relationsOf({ pins: allTags, carried: carriedBy }") && app6.includes('src: carriedBy[t] ? "附帶" : null') && app6.includes("function renderPoolClash(pairs)") && app6.includes('classList.add("is-related")'));

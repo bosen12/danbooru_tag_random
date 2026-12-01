@@ -544,3 +544,18 @@ test("Grok round 18: the finishing refill keeps going while new cards can still 
     }
   }
 });
+
+// 2026-12-01 GPT Sol 第二十輪審查：群組在這一格只有一張、被情境清掉，這一格放回詞庫補（不再鎖著群組）；拿掉的牌不會回來。
+test("Sol round 20: a slot whose group cards were all cleaned up is refilled from the lexicon", () => {
+  const G = (o) => S({ girl: true, boy: true, ...o });
+  const one = (cell, sub, g) => ({ ...G({ counts: { ...base.counts, pose: 1 }, offGroups: ["pose:body", "pose:face", "pose:camera", "pose:gaze", ...offExcept([cell])], poseHeatSubs: { [cell]: [sub] }, poseHeatCount: { [cell]: [1, 1] } }), groupPools: { pose: [g] } });
+  for (const [cell, sub, g] of [["tease", "pose_act", "adjusting eyewear"], ["flash", "flash_expose", "naked shoes"]]) {
+    for (const seed of [1, 2, 3]) {
+      const d = draw(one(cell, sub, g), seed, ["1girl", "solo", "bubble bath"]);
+      const tags = d.positive.split(", ");
+      assert.equal(eng.heatCellCount(lex, tags, cell, cell === "tease" ? new Set([sub]) : null), 1, `${g} seed ${seed}: ${d.positive}`);
+      assert.equal(d.shownHeat, cell, `${g} seed ${seed}`);
+      assert.ok(!tags.includes(g), `${g} seed ${seed} came back`);
+    }
+  }
+});
