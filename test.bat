@@ -526,6 +526,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == data import ==
+%PY% scripts\test_data_import.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 call node scripts\test_card_groups_engine.mjs
 if errorlevel 1 (
   pause

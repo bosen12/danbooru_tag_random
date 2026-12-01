@@ -559,3 +559,91 @@ test("Sol round 20: a slot whose group cards were all cleaned up is refilled fro
     }
   }
 });
+
+// 2026-12-01 專案主：勾了姿勢群組時，群組有牌的尺度格＝群組的小分類 ∪ 詞庫的小分類，預設只勾群組的類。
+test("group cells: group sub-categories by default, extra lexicon ones can be added, group ones can be turned off", () => {
+  const gA = data.tags.filter((t) => t.section === "pose" && (t.sub === "sex_pos" || t.sub === "sex_cum") && (t.gate === "any" || !t.gate)).map((t) => t.tag);
+  const onlySex = { counts: { ...base.counts, pose: 1 }, offGroups: ["pose:body", "pose:face", "pose:camera", "pose:gaze", ...offExcept(["sex"])] };
+  const G = (o) => ({ ...S({ girl: true, boy: true, ...onlySex, ...o }), groupPools: { pose: gA } });
+  const sexSubs = (s) => {
+    const c = {};
+    for (let seed = 1; seed <= 40; seed++) {
+      const d = draw(s, seed, ["1girl", "1boy"]);
+      const tags = d.positive.split(", ");
+      // 只算主牌：別張牌帶出來的附帶字（cum on self 帶 cum）不歸小分類管。
+      const implied = new Set(tags.flatMap((t) => lex.byTag.get(t)?.implies || []));
+      for (const t of tags) {
+        const it = lex.byTag.get(t);
+        if (it?.section === "pose" && it.group === "sex" && !implied.has(t)) c[it.sub] = (c[it.sub] || 0) + 1;
+      }
+    }
+    return c;
+  };
+  // 預設：只有群組的兩類
+  const def = sexSubs(G({}));
+  assert.deepEqual(Object.keys(def).filter((k) => !["sex_pos", "sex_cum"].includes(k)), [], JSON.stringify(def));
+  // 多勾詞庫的口交：口交真的會出現
+  const oral = sexSubs(G({ poseHeatGroupSubs: { sex: { extra: ["sex_oral"] } } }));
+  assert.ok((oral.sex_oral || 0) >= 6, JSON.stringify(oral));
+  // 取消群組的射精：射精不出現
+  const noCum = sexSubs(G({ poseHeatGroupSubs: { sex: { off: ["sex_cum"] } } }));
+  assert.equal(noCum.sex_cum || 0, 0, JSON.stringify(noCum));
+  // 沒勾群組：這個設定不影響抽牌
+  const plain = S({ girl: true, boy: true, ...onlySex });
+  const withMemo = S({ girl: true, boy: true, ...onlySex, poseHeatGroupSubs: { sex: { extra: ["sex_oral"], off: ["sex_cum"] } } });
+  for (let seed = 1; seed <= 8; seed++) assert.equal(draw(withMemo, seed, ["1girl", "1boy"]).positive, draw(plain, seed, ["1girl", "1boy"]).positive, `seed ${seed}`);
+  // 勾選的規則：最後一個不能取消；只記差異；改回照群組拿掉
+  const gc = (s) => eng.heatGroupCellsOf(lex, gA, s).sex;
+  let s = G({});
+  assert.deepEqual([...gc(s).eff].sort(), ["sex_cum", "sex_pos"]);
+  s = { ...s, ...eng.toggleHeatGroupSub(s, "sex", "sex_cum", gc(s)) };
+  assert.deepEqual(s.poseHeatGroupSubs, { sex: { off: ["sex_cum"] } });
+  assert.equal(eng.toggleHeatGroupSub(s, "sex", "sex_pos", gc(s)), null, "the last ticked one stays");
+  s = { ...s, ...eng.toggleHeatGroupSub(s, "sex", "sex_oral", gc(s)) };
+  assert.deepEqual([...gc(s).eff].sort(), ["sex_oral", "sex_pos"]);
+  assert.deepEqual(eng.clearHeatGroupSubs(s, "sex").poseHeatGroupSubs, {});
+  // 存檔清理：壞的小分類拿掉，空的不放
+  assert.deepEqual(S({ poseHeatGroupSubs: { sex: { extra: ["sex_oral", "nope"], off: [] }, tease: { off: [] } } }).poseHeatGroupSubs, { sex: { extra: ["sex_oral"] } });
+  assert.equal("poseHeatGroupSubs" in S({ poseHeatGroupSubs: { sex: {} } }), false);
+});
+
+// 2026-12-01 GPT Sol 審查群組格聯集：釘的誘惑牌照原本的勾選算、補不滿時用詞庫同類、整組一起照面板、單人／兩人、補足先挑類、舊差異不復活。
+test("group cells review: pinned tease counts, top-up uses lexicon of the same sub, whole mode follows the panel, cast rules", () => {
+  const offs = (lit) => ["pose:body", "pose:face", "pose:camera", "pose:gaze", ...offExcept(lit)];
+  const G = (o, extra) => ({ ...S({ girl: true, ...o }), ...extra });
+  const T = (d) => d.positive.split(", ");
+  // 整組一起：這張挑到閱讀那組，面板取消了日常 → 不抽閱讀
+  for (let seed = 1; seed <= 6; seed++) {
+    const s = G({ counts: { ...base.counts, pose: 1 }, offGroups: offs(["activity"]), poseHeatGroupSubs: { activity: { off: ["act_daily"] } } }, { groupPools: { pose: ["reading"] }, groupPoolsAll: { pose: ["reading", "singing"] } });
+    assert.ok(!T(draw(s, seed, ["1girl", "solo"])).includes("reading"), `whole mode seed ${seed}`);
+  }
+  // 釘「強調胸部」＋群組只有「拿書」、誘惑 1～1：釘的算誘惑，不多補拿書、成品是誘惑
+  for (let seed = 1; seed <= 3; seed++) {
+    const d = draw(G({ counts: { ...base.counts, pose: 1 }, offGroups: offs(["tease"]), poseHeatCount: { tease: [1, 1] } }, { groupPools: { pose: ["holding book"] } }), seed, ["1girl", "solo", "breast focus"]);
+    assert.ok(!T(d).includes("holding book"), `pinned seed ${seed}: ${d.positive}`);
+    assert.equal(d.shownHeat, "tease");
+  }
+  // 誘惑固定 2 張、群組一張：補滿
+  for (let seed = 1; seed <= 3; seed++) {
+    const d = draw(G({ counts: { ...base.counts, pose: 1 }, offGroups: offs(["tease"]), poseHeatCount: { tease: [2, 2] } }, { groupPools: { pose: ["holding book"] } }), seed, ["1girl", "solo"]);
+    assert.ok(eng.heatCellCount(lex, T(d), "tease", null) >= 2 && T(d).includes("holding book"), `top-up seed ${seed}: ${d.positive}`);
+  }
+  // 兩人、多勾自慰愛撫：不出現單人動作；單人、多勾體液事後：出現得了
+  const SOLO = ["masturbation", "female masturbation", "male masturbation", "fingering", "masturbation through clothes"];
+  let after = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const two = G({ boy: true, counts: { ...base.counts, pose: 6 }, offGroups: ["pose:activity", "pose:tease", "pose:flash"], poseHeatCount: { sex: [1, 1] }, poseHeatGroupSubs: { sex: { extra: ["sex_touch"] } } }, { groupPools: { pose: ["missionary"] } });
+    // 只看主牌：兩人的「fingering from behind」帶出來的「fingering」是附帶字，不是單人動作。
+    const tt = T(draw(two, seed, ["1girl", "1boy"]));
+    const implied = new Set(tt.flatMap((t) => lex.byTag.get(t)?.implies || []));
+    assert.ok(!tt.some((t) => SOLO.includes(t) && !implied.has(t)), `two people seed ${seed}: ${tt.join(", ")}`);
+    const one = G({ counts: { ...base.counts, pose: 6 }, offGroups: ["pose:activity", "pose:tease", "pose:flash"], poseHeatCount: { sex: [1, 1] }, poseHeatGroupSubs: { sex: { extra: ["sex_after"] } } }, { groupPools: { pose: ["masturbation"] } });
+    if (T(draw(one, seed, ["1girl", "solo"])).some((t) => lex.byTag.get(t)?.sub === "sex_after")) after++;
+  }
+  assert.ok(after >= 3, `solo extra sub ${after}/12`);
+  // 換群組後加勾一類：畫面上勾著的不會被舊的取消蓋掉
+  const s0 = { ...S({}), poseHeatGroupSubs: { activity: { off: ["act_daily"] } } };
+  const gc = eng.heatGroupCellsOf(lex, ["reading"], s0).activity;
+  const s1 = { ...s0, ...eng.toggleHeatGroupSub(s0, "activity", "act_fun", gc) };
+  assert.deepEqual([...eng.heatGroupCellsOf(lex, ["reading"], s1).activity.eff].sort(), ["act_daily", "act_fun"]);
+});
