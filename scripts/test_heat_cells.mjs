@@ -458,3 +458,89 @@ test("Grok round 11: lit but rating-blocked scales can fill a freed slot", () =>
   assert.deepEqual(lit(generalB), plainB);
   assert.notEqual(draw(G({ ...generalB, rating: "explicit" }), 1).shownHeat, null);
 });
+
+// 2026-12-01 GPT Sol 第十三輪審查：隨機候選比張數少也不補基本格；另外加的牌帶進來的道具照各段原本的算。
+test("Sol round 13: random restore keeps a short candidate list, extras only leave the pose quota", () => {
+  const G = (o) => S({ girl: true, boy: true, ...o });
+  const step = (s, ns) => ns.reduce((acc, n) => G({ ...acc, ...eng.stepSkeletonKeepHeat(acc, "pose", n) }), s);
+  // 姿勢 3、開隨機、只留走光：3 → 6 → 3、3 → 0 → 3 回來還是只有走光，提示詞不變
+  const onlyFlash = G({ counts: { ...base.counts, pose: 3 }, skelRandom: ["pose"], offGroups: ["pose:body", "pose:face", "pose:camera", "pose:gaze", "pose:activity", "pose:tease", "pose:sex"] });
+  assert.deepEqual(eng.skeletonLit(onlyFlash, "pose"), ["pose:flash"]);
+  for (const path of [[6, 3], [0, 3]]) {
+    const back = step(onlyFlash, path);
+    assert.deepEqual(eng.skeletonLit(back, "pose"), ["pose:flash"], path.join("→"));
+    assert.equal(draw(back, 1, ["1girl", "1boy"]).positive, draw(onlyFlash, 1, ["1girl", "1boy"]).positive, path.join("→"));
+  }
+  // 誘惑只勾手持物 3～3：拿吉他帶進來的吉他算場景的一張，場景不多補（種子 2）
+  const hold = G({ counts: { ...base.counts, pose: 6, env: 6 }, offGroups: offExcept(["tease"]), poseHeatSubs: { tease: ["pose_hold"] }, poseHeatCount: { tease: [3, 3] } });
+  // 以前是 8 個（吉他沒算進場景，多補了粉紅天空和它帶的天空）
+  const d2 = draw(hold, 2, ["1girl", "1boy"]);
+  assert.ok(d2.sections.env.includes("guitar"), d2.sections.env.join());
+  assert.equal(d2.sections.env.length, 6, d2.sections.env.join());
+  assert.equal(eng.heatCellCount(lex, d2.positive.split(", "), "tease", eng.heatSubsOf(hold, "tease")), 3);
+});
+
+// 2026-12-01 GPT Sol 第十四輪審查：隨機選格在 1～4 之間調張數候選不變；最後整理逐格補。
+test("Sol round 14: random candidates survive count steps inside pick mode, reconcile refill is per cell", () => {
+  const G = (o) => S({ girl: true, boy: true, ...o });
+  const step = (s, ns) => ns.reduce((acc, n) => G({ ...acc, ...eng.stepSkeletonKeepHeat(acc, "pose", n) }), s);
+  const onlyFlash = G({ counts: { ...base.counts, pose: 3 }, skelRandom: ["pose"], offGroups: ["pose:body", "pose:face", "pose:camera", "pose:gaze", "pose:activity", "pose:tease", "pose:sex"] });
+  for (const path of [[2], [2, 3], [4, 3]]) {
+    const s = step(onlyFlash, path);
+    assert.deepEqual(eng.skeletonLit(s, "pose"), ["pose:flash"], path.join("→"));
+  }
+  assert.equal(draw(step(onlyFlash, [2, 3]), 1, ["1girl", "1boy"]).positive, draw(onlyFlash, 1, ["1girl", "1boy"]).positive);
+  // 走光 3～3、性愛 4～4 只勾多人（一個人抽不到）：性愛不足不影響走光被整理掉的那張補回
+  const two = G({ counts: { ...base.counts, pose: 2 }, offGroups: ["pose:body", "pose:face", "pose:camera", "pose:gaze", "pose:activity", "pose:tease"], poseHeatCount: { flash: [3, 3], sex: [4, 4] }, poseHeatSubs: { sex: ["sex_group"] } });
+  for (const seed of [53, 132]) assert.equal(eng.heatCellCount(lex, draw(two, seed, ["1girl", "solo", "bubble bath"]).positive.split(", "), "flash"), 3, `seed ${seed}`);
+});
+
+// 2026-12-01 GPT Sol 第十五輪審查：最後補牌不會把剛被整理掉的同一張抽回來。
+test("Sol round 15: the final refill never picks back a card the reconcile just removed", () => {
+  const G = (o) => S({ girl: true, boy: true, ...o });
+  const poseOnly = (cells) => ["pose:body", "pose:face", "pose:camera", "pose:gaze", ...offExcept(cells)];
+  const one = G({ counts: { ...base.counts, pose: 1 }, offGroups: poseOnly(["flash"]), poseHeatCount: { flash: [3, 3] } });
+  for (const seed of [22, 62]) assert.equal(eng.heatCellCount(lex, draw(one, seed, ["1girl", "solo", "bubble bath"]).positive.split(", "), "flash"), 3, `seed ${seed}`);
+  const four = G({ counts: { ...base.counts, pose: 6 }, offGroups: offExcept(["flash"]), poseHeatCount: { flash: [4, 4] } });
+  assert.equal(eng.heatCellCount(lex, draw(four, 89, ["1girl", "solo", "bubble bath"]).positive.split(", "), "flash"), 4);
+});
+
+// 2026-12-01 GPT Sol 第十六輪審查：收尾的情境清理拿掉的牌也會補；提示詞裡底線、大小寫寫法的姿勢詞算得到尺度。
+test("Sol round 16: finishing-stage removals are refilled, underscore spellings count for the shown heat", () => {
+  const G = (o) => S({ girl: true, boy: true, ...o });
+  const tease4 = G({ counts: { ...base.counts, pose: 1 }, offGroups: ["pose:body", "pose:face", "pose:camera", "pose:gaze", ...offExcept(["tease"])], poseHeatSubs: { tease: [] }, poseHeatCount: { tease: [4, 4] } });
+  for (const seed of [59, 100]) {
+    const tags = draw(tease4, seed, ["1girl", "solo", "bubble bath"]).positive.split(", ");
+    assert.equal(eng.heatCellCount(lex, tags, "tease", null), 4, `seed ${seed}`);
+    assert.ok(!tags.includes("adjusting eyewear"), `seed ${seed}`);
+  }
+  assert.equal(eng.shownHeatOfPrompt(lex, "1girl, drawing_(action)"), "activity");
+  assert.equal(eng.shownHeatOfPrompt(lex, "1girl, (holding_guitar:1.2)", new Set(["pose_hold"])), "tease");
+  assert.equal(eng.shownHeatOfPrompt(lex, "1girl, Holding_Guitar", new Set(["pose_hold"])), "tease");
+});
+
+// 2026-12-01 GPT Sol 第十七輪審查：收尾補進的牌又被後面的清理拿掉，再補一趟。
+test("Sol round 17: the finishing refill loops until the card survives every cleanup", () => {
+  const G = (o) => S({ girl: true, boy: true, ...o });
+  const tease1 = { ...G({ counts: { ...base.counts, pose: 1 }, offGroups: ["pose:body", "pose:face", "pose:camera", "pose:gaze", ...offExcept(["tease"])], poseHeatSubs: { tease: [] }, poseHeatCount: { tease: [1, 1] } }), groupPools: { pose: ["necktie between breasts", "adjusting eyewear"] } };
+  for (const seed of [1, 2]) {
+    const d = draw(tease1, seed, ["1girl", "solo", "bubble bath"]);
+    assert.equal(eng.heatCellCount(lex, d.positive.split(", "), "tease", null), 1, `seed ${seed}: ${d.positive}`);
+    assert.equal(d.shownHeat, "tease", `seed ${seed}`);
+  }
+});
+
+// 2026-12-01 Grok 第十八輪審查：收尾補牌不限三趟，群組裡好幾張都會被清掉也補得到。
+test("Grok round 18: the finishing refill keeps going while new cards can still be drawn", () => {
+  const G = (o) => S({ girl: true, boy: true, ...o });
+  const ties = ["necktie between breasts", "necktie grab", "adjusting necktie", "holding necktie"];
+  const tease1 = (g) => ({ ...G({ counts: { ...base.counts, pose: 1 }, offGroups: ["pose:body", "pose:face", "pose:camera", "pose:gaze", ...offExcept(["tease"])], poseHeatSubs: { tease: [] }, poseHeatCount: { tease: [1, 1] } }), groupPools: { pose: g } });
+  const cases = [[ties, [1, 2, 3, 4, 5, 6]], [ties.slice(0, 3), [3]]];
+  for (const [g, seeds] of cases) {
+    for (const seed of seeds) {
+      const d = draw(tease1(g), seed, ["1girl", "solo", "bubble bath"]);
+      assert.equal(eng.heatCellCount(lex, d.positive.split(", "), "tease", null), 1, `${g.length} cards seed ${seed}: ${d.positive}`);
+      assert.equal(d.shownHeat, "tease", `${g.length} cards seed ${seed}`);
+    }
+  }
+});

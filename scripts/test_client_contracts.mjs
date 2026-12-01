@@ -631,12 +631,35 @@ function ok(name, cond, detail) {
     throw new Error("unexpected fetch " + u);
   };
   invalidateModelLists();
+  // 觸發詞整串變了就發 mochi:lora-triggers（疊印台試印的尺度跟著重畫；GPT Sol 第十七輪審查）。
+  const prevDispatch = globalThis.dispatchEvent;
+  const triggerEvents = [];
+  globalThis.dispatchEvent = (e) => {
+    triggerEvents.push(e.type);
+    return true;
+  };
   const missing = await applyRecipeModels({
     loras: [
       { file: "a.safetensors", name: "a", strength: 0.5, trigger: "beta" },
       { file: "b.safetensors", name: "b", strength: 1, trigger: "gamma" },
     ],
   });
+  const afterApply = triggerEvents.filter((t) => t === "mochi:lora-triggers").length;
+  await applyRecipeModels({
+    loras: [
+      { file: "a.safetensors", name: "a", strength: 0.5, trigger: "beta" },
+      { file: "b.safetensors", name: "b", strength: 1, trigger: "gamma" },
+    ],
+  });
+  const afterSame = triggerEvents.filter((t) => t === "mochi:lora-triggers").length;
+  globalThis.dispatchEvent = prevDispatch;
+  ok("換了 LoRA（觸發詞整串變了）發 mochi:lora-triggers；一樣的不再發", afterApply === 1 && afterSame === 1, JSON.stringify(triggerEvents));
+  const loraSrc = readFileSync(join(ROOT, "web", "lora.js"), "utf8");
+  ok(
+    "強度滑桿、勾觸發詞、選 LoRA／清空（renderGenCurrent）都走 notifyTriggers",
+    /function renderGenCurrent\(\) \{\s*notifyTriggers\(\);/.test(loraSrc) && /lm-strength-out[\s\S]{0,400}notifyTriggers\(\)/.test(loraSrc) && /twPicks\.delete\(i\);[\s\S]{0,400}notifyTriggers\(\)/.test(loraSrc),
+  );
+  ok("只有一個觸發詞：畫成唯讀的字，不給勾選框", /const fixed = tw\.length === 1;[\s\S]{0,600}fixed \? null : document\.createElement\("input"\)/.test(loraSrc));
   globalThis.fetch = prevFetch;
   ok("套用配方時清單都找得到", Array.isArray(missing) && missing.length === 0, JSON.stringify(missing));
   const payload = currentLorasPayload();
@@ -1682,6 +1705,8 @@ const ALBUM_FIXTURE = [
   ok("分頁標題＋小圖示畫出圖進度（排字匣、墨池／疊印台共用）", tabp.includes("export function tabProgress") && boot.includes("tab().run(") && gen6.includes("tabProgress({ base })"));
   const app6 = readFileSync(join(ROOT, "web6/app.js"), "utf8");
   const fuse6 = readFileSync(join(ROOT, "web6/fuse.js"), "utf8");
+  // 別的分頁改了規則：規則視窗裡每段的選格列（亮暗、隨機開關）都對齊，不只姿勢（GPT Sol 第十七輪審查）。
+  ok("疊印台跨分頁改規則：每段選格列都對齊", /onOtherTab\(FK\.settings[\s\S]{0,1600}rulesPicker\?\.update\(\);/.test(fuse6) && !/onOtherTab\(FK\.settings[\s\S]{0,1600}rulesPicker\?\.update\("pose"\)/.test(fuse6));
   ok("墨池／疊印台：預覽交疊、成品載好才顯影", app6.includes('class: "shot-under"') && fuse6.includes('class: "pv-under"') && fuse6.includes('img.addEventListener("load", go, { once: true })'));
   ok("放大檢視：圖從卡片飛出去、關的時候飛回來，保底計時器不會搶到下一趟", boot.includes("flyToViewer(card);") && boot.includes("flyFromViewer(card);") && boot.includes("if (my === flyToken)") && bootCss.includes(".view-flyer"));
   ok("墨池合成池看得出關係：附帶、相剋（虛線＋一行說明）、指到一張牌相關的一起亮", app6.includes("relationsOf({ pins: allTags, carried: carriedBy }") && app6.includes('src: carriedBy[t] ? "附帶" : null') && app6.includes("function renderPoolClash(pairs)") && app6.includes('classList.add("is-related")'));

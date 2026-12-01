@@ -187,3 +187,28 @@ test("an open panel keeps scales newest after count steps and toggles", () => {
   for (const c of ["activity", "tease", "flash"]) assert.ok(!open.settings().offGroups.includes(`pose:${c}`), `${c}: ${open.settings().offGroups}`);
   assert.ok(lit(open.settings()).length >= 3);
 });
+
+// GPT Sol 第十四輪審查：這次拿掉的欄位（撤回清掉的尺度格記憶）存檔也拿掉。
+test("settings writes drop keys that were removed in this change", () => {
+  const stored = { rating: "general", posePickKeys: ["pose:camera"], poseHeatFreeOff: ["pose:activity"] };
+  const prev = { rating: "general", posePickKeys: ["pose:camera"], poseHeatFreeOff: ["pose:activity"] };
+  const next = { rating: "general" };
+  const out = settingsToWrite(stored, prev, next);
+  assert.equal("posePickKeys" in out, false);
+  assert.equal("poseHeatFreeOff" in out, false);
+  // 別的分頁剛寫進去、這邊本來就沒有的欄位不動
+  assert.equal(settingsToWrite({ ...stored, other: 1 }, prev, next).other, 1);
+});
+
+// Grok 第十八輪審查：別的分頁清掉群組勾選，這邊收到也拿掉（不然一直從群組抽）；存檔不留 undefined 欄位。
+test("other-tab settings drop cleared group picks", async () => {
+  const { mergeOtherTabSettings } = await import("../web6/tab-sync.js");
+  const mine = { rating: "explicit", groups: { pose: ["g1"] }, posePickKeys: ["pose:body"], poseHeatFreeOff: ["pose:activity"] };
+  const merged = mergeOtherTabSettings(mine, { rating: "explicit" });
+  assert.equal("groups" in merged, false);
+  assert.equal("posePickKeys" in merged, false);
+  assert.equal("poseHeatFreeOff" in merged, false);
+  assert.deepEqual(mergeOtherTabSettings(mine, { rating: "general", groups: { pose: ["g2"] } }).groups, { pose: ["g2"] });
+  const out = settingsToWrite({ rating: "explicit", groups: { pose: ["g1"] } }, { rating: "explicit", groups: { pose: ["g1"] } }, { rating: "explicit", groups: undefined });
+  assert.equal("groups" in out, false);
+});

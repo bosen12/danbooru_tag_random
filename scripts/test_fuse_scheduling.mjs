@@ -223,7 +223,7 @@ function fakeWorker() {
     const { req, resolve } = asked[k];
     resolve(override !== undefined ? override : req.seeds.map(seed => {
       const d = drawWithSeed(lex, req.settings, new Set(req.pins), new Set(req.banned), seed);
-      return { positive: d.positive, era: d.era, heat: d.heat, sections: d.sections, eraClash: d.eraClash || [] };
+      return { positive: d.positive, era: d.era, heat: d.heat, shownHeat: d.shownHeat ?? null, sections: d.sections, eraClash: d.eraClash || [] };
     }));
   };
   return { worker, asked, answer };
