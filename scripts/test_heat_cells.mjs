@@ -17,6 +17,18 @@ const draw = (s, seed, pins = []) => eng.drawOne(lex, s, new Set(pins), new Set(
 const rank = (h) => eng.SHOWN_HEAT_ORDER.indexOf(h);
 const N = 60;
 
+test("tease count fixed: the engine does not add sleeping by itself (it would block every tease pose)", () => {
+  // 2026-12-02 GPT Sol 引擎審查 B：只開誘惑、固定三張，500 張有 10 張是零張，全是自己補了睡覺
+  // （100017 由 sleeping upright 帶進來、100118 直接抽到）。釘了睡覺照留。
+  const s = S({ offGroups: offExcept(["tease"]), poseHeatCount: { tease: [3, 3] } });
+  for (const seed of [100017, 100118, 100121, 100148]) {
+    const tags = draw(s, seed).positive.split(",").map((t) => t.trim());
+    assert.ok(!tags.includes("sleeping"), `seed ${seed}: ${tags.join(", ")}`);
+    assert.ok(eng.heatCellCount(lex, tags, "tease", eng.heatSubsOf(s, "tease")) >= 3, `seed ${seed} count: ${tags.join(", ")}`);
+    assert.ok(draw(s, seed, ["sleeping"]).positive.split(",").map((t) => t.trim()).includes("sleeping"), `pinned seed ${seed}`);
+  }
+});
+
 test("defaults and migration of the old heat box", () => {
   assert.deepEqual(eng.heatCellsLit(eng.sanitizeSettings(null, data)), ["tease", "flash", "sex"]);
   assert.deepEqual(eng.heatCellsLit(eng.sanitizeSettings({ heats: ["sex"] }, data)), ["sex"]);
@@ -473,9 +485,12 @@ test("Sol round 13: random restore keeps a short candidate list, extras only lea
   }
   // 誘惑只勾手持物 3～3：拿吉他帶進來的吉他算場景的一張，場景不多補（種子 2）
   const hold = G({ counts: { ...base.counts, pose: 6, env: 6 }, offGroups: offExcept(["tease"]), poseHeatSubs: { tease: ["pose_hold"] }, poseHeatCount: { tease: [3, 3] } });
-  // 以前是 8 個（吉他沒算進場景，多補了粉紅天空和它帶的天空）
-  const d2 = draw(hold, 2, ["1girl", "1boy"]);
-  assert.ok(d2.sections.env.includes("guitar"), d2.sections.env.join());
+  // 以前是 8 個（吉他沒算進場景，多補了粉紅天空和它帶的天空）。
+  // 2026-12-02 補牌改成抽到才檢查，同 seed 的牌換了：seed 2 不再抽到吉他，改用 seed 3（拿鐵鎚帶進鐵鎚）。
+  // 注意這條只守「先帶進來的道具有算進場景」：尺度格補足在場景補完之後才加拿東西的姿勢，那時帶進來的道具
+  // 會讓場景超過 6 張（舊引擎 60 個 seed 有 34 個超過、新的 25 個），那是另一件事。
+  const d2 = draw(hold, 3, ["1girl", "1boy"]);
+  assert.ok(d2.sections.env.includes("hammer") && d2.sections.pose.includes("holding hammer"), d2.sections.env.join());
   assert.equal(d2.sections.env.length, 6, d2.sections.env.join());
   assert.equal(eng.heatCellCount(lex, d2.positive.split(", "), "tease", eng.heatSubsOf(hold, "tease")), 3);
 });

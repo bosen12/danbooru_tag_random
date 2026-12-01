@@ -583,7 +583,9 @@ FAIL 性行為互斥  ×${bad}/${N}`);
   const WASH = ["bathing", "showering", "shared bathing"];
   const ROBE = ["bathrobe", "yukata", "bath yukata", "fundoshi", "chemise"];
   // 2026-11-26：姿勢字又多了三十幾個，洗澡圖 4000 張只剩 58 張（門檻 60）；放到 5000。
-  const N = 5000;
+  // 2026-12-02：洗澡圖約 1.1%，5000 張期望才 55，本來就在門檻邊上（舊引擎換一段 seed 只有 44）。
+  // 兩萬張量過：舊引擎 229 張、改成抽到才檢查後 215 張（差在誤差內）。放到 8000（期望 88）；引擎快了四倍，反而比以前省時間。
+  const N = 8000;
   const older = ERAS.filter((e) => e !== "modern");
   let washN = 0, nonRobeN = 0;
   for (let i = 0; i < N; i += 1) {

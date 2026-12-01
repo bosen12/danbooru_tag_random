@@ -8,7 +8,7 @@
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
-import { defaultSettings, drawOne, indexLexicon, isCharacter, mulberry32, sanitizeSettings } from "../web/engine.js";
+import { contradictions, defaultSettings, drawOne, indexLexicon, isCharacter, mulberry32, sanitizeSettings } from "../web/engine.js";
 import { COUNT_NUM, FEMALE_COUNT, MALE_COUNT, OTHER_COUNT, genderCount, personCount } from "../web/rules/cast.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -191,6 +191,20 @@ const boyChars = settings({ girl: false, boy: true, drawCharacter: true });
     if (focus.has("solo focus")) fullBad.push(`focus ${seed}`);
   }
   ok("有補牌時，禁掉的 solo／solo focus 也不會補回", fullBad.length === 0, fullBad.join(" | "));
+}
+
+// --- 釘看不出性別的人數（2026-12-02 GPT Sol 引擎審查 B）-------------------------
+// 男女都開、只開性愛：釘 1other 以前會被五人升級成 3girls＋2boys＋1other（seed 37）；
+// 釘 1girl＋2others＋三人行會從人數表多抽一個男生，衝突檢查還只算男女、報三人行缺人。
+{
+  const sexBoth = sanitizeSettings({ ...defaultSettings(data), girl: true, boy: true, heatCellsV: 1, offGroups: ["pose:activity", "pose:tease", "pose:flash"] }, data);
+  const one = drawOne(lex, sexBoth, new Set(["1other"]), new Set(), mulberry32(37), 37);
+  ok("釘 1other：不升級成五人", one.people === 1 && ![...tagsOf(one)].some((t) => FEMALE_COUNT.has(t) || MALE_COUNT.has(t)), one.positive);
+  const three = drawOne(lex, sexBoth, new Set(["1girl", "2others", "threesome"]), new Set(), mulberry32(37), 37);
+  const tt = [...tagsOf(three)];
+  ok("釘 1girl＋2others＋三人行：三個人、不多補男生", three.people === 3 && !tt.some((t) => MALE_COUNT.has(t)), three.positive);
+  ok("衝突檢查把 other 算進人數", !contradictions(lex, ["1girl", "1boy", "2others", "threesome"]).some((c) => c[0] === "cast_need"));
+  ok("衝突檢查：2girls＋multiple girls 不重複加", contradictions(lex, ["2girls", "multiple girls", "threesome"]).some((c) => c[0] === "cast_need" && c[1] === "threesome"));
 }
 
 if (failed) {
