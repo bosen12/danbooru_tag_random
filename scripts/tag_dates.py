@@ -8,7 +8,12 @@ web/lexicon.json（含 characterBan）、web/lexicon_parts、scripts/characters.
 禁用角色一併寫進 banned，卡冊才列得出來。不寫 cardPositive。
 封鎖字（web/card-art.js 的 HARD_BANNED）不在這裡另外擋：抽牌、卡面、伺服器那幾層已經擋住。
 
-    python scripts/tag_dates.py
+預設只補缺的：web/tag_dates.json 裡已經有日期的牌照舊，只替還沒有日期的（新加的牌）去 git 記錄找。
+開源版（danbooru_tag_mochi）的 git 記錄是從 2026-10-08 整批同步開始的，整個重算會把舊牌的日期都改成同步那天；
+只補缺的，新牌拿到的是它在那邊第一次出現的日子，舊牌不動。要照這個 repo 的記錄全部重算才加 --rebuild。
+
+    python scripts/tag_dates.py              # 加了新牌之後跑：只補缺的日期
+    python scripts/tag_dates.py --rebuild    # 全部照 git 記錄重算
 """
 from __future__ import annotations
 
@@ -180,20 +185,40 @@ def banned_cards(lex: dict, first: dict[str, str]) -> list[dict]:
     return rows
 
 
+def previous_dates() -> dict[str, str]:
+    """現在 web/tag_dates.json 裡已有的日期（牌和禁用角色）。檔案沒有或讀不了：空的。"""
+    try:
+        old = json.loads(OUT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    out = {norm(k): v for k, v in (old.get("added") or {}).items() if v}
+    for b in old.get("banned") or []:
+        if b.get("tag") and b.get("added"):
+            out.setdefault(norm(b["tag"]), b["added"])
+    return out
+
+
 def main() -> int:
+    rebuild = "--rebuild" in sys.argv[1:]
     lex, watch, renamed = wanted_now()
     tags = [norm(t["tag"]) for t in lex["tags"]]
     bans = [norm(t) for t in lex.get("characterBan") or []]
-    print(f"walk {len(watch)} names …", flush=True)
-    first = first_dates(watch)
-    fold_renames(first, renamed)
     keep = set(tags) | set(bans)
+    prev = {} if rebuild else previous_dates()
+    # 只找還沒有日期的（和它們改名前的舊名）；全部都有就不必翻 git 記錄。
+    todo = {t for t in keep if t not in prev}
+    look = todo | {old for new in todo for old in renamed.get(new, ())}
+    print(f"walk {len(look)} names …" if look else "all cards already dated", flush=True)
+    first = first_dates(look) if look else {}
+    fold_renames(first, renamed)
+    first = {**first, **prev}
     added = {tag: first[tag] for tag in sorted(keep) if tag in first}
     missing = sorted(keep - set(added))
     banned = banned_cards(lex, first)
-    OUT.write_text(json.dumps({"added": added, "banned": banned}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    # 一律寫 LF（Windows 的 write_text 會變 CRLF，同一份資料在不同系統寫出來不一樣）。
+    OUT.write_bytes((json.dumps({"added": added, "banned": banned}, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     dated_bans = sum(1 for b in banned if b["added"])
-    print(f"wrote {OUT.relative_to(ROOT)}: tags {len(tags)}, dated {len(added)}, banned cards {len(banned)} ({dated_bans} dated)")
+    print(f"wrote {OUT.relative_to(ROOT)}: tags {len(tags)}, dated {len(added)} ({len(added) - len(prev.keys() & added.keys())} new), banned cards {len(banned)} ({dated_bans} dated)")
     if missing:
         print(f"MISSING {len(missing)}")
         for tag in missing[:40]:

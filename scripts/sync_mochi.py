@@ -39,6 +39,9 @@ SCRIPT_FILES = [
     "build_portable.py",
     # 「相關的牌」與 wiki 說明的重產腳本（related_from_dataset.py 用 fetch_related_tags.py 的共用函式）。
     "fetch_related_tags.py", "related_from_dataset.py", "fetch_tag_wiki.py",
+    # 詞庫重做之後的兩步：卡冊的加入日（tag_dates.py：開源版只補新牌的日期，舊的不動）、
+    # 每個字的 CLIP token 數（token_counts.py：要 transformers，用 ComfyUI 內嵌的 python 跑）。
+    "tag_dates.py", "token_counts.py",
 ]
 # 詞庫的原料與重做的腳本：web/lexicon_parts（另外整個帶）＋這些 → merge_lexicon.py、add_zh.py 重產 web/lexicon.json。
 # characters.json 是角色的完整資料（作品、禁用與原因、貼文數）。tests/test_lexicon_rebuild.py 會在暫存資料夾只拿這些重做一次，
