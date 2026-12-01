@@ -49,4 +49,9 @@ test("tuned mark: defaults are not tuned; ticking a sub or setting a range is", 
   assert.equal(heatSubsTuned(S({ poseHeatSubs: { tease: [] } })), true);
   assert.equal(heatSubsTuned(S({ ...eng.setHeatCount(S(), "sex", "max", 1) })), true);
   assert.equal(heatSubsTuned(S({ ...eng.clearHeatCount(S({ poseHeatCount: { sex: [1, 2] } }), "sex") })), false);
+  // 照實際抽的範圍比：活動沒設定跟空陣列都是整組，不算調過
+  assert.equal(heatSubsTuned(S({ poseHeatSubs: { tease: ["pose_situ"], activity: [] } })), false);
+  // 勾的小分類全都不在了（舊存檔）：回到預設，不變成整組
+  assert.deepEqual(S({ poseHeatSubs: { tease: ["deleted_sub"], sex: [], flash: ["flash_lift", "gone"] } }).poseHeatSubs, { flash: ["flash_lift"], sex: [] });
+  assert.deepEqual([...eng.heatSubsOf(S({ poseHeatSubs: { tease: ["deleted_sub"] } }), "tease")], ["pose_situ"]);
 });

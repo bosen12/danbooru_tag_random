@@ -159,3 +159,31 @@ test("random pose slots can turn off the last scale while keeping a basic candid
   assert.equal(body.getAttribute("aria-pressed"), "true");
   assert.deepEqual(heatCellsLit(settings()), ["tease"]);
 });
+
+// Grok 4.7 第九輪審查：面板重建後（重開規則、改人物、分頁同步…都會重建），再點第二個尺度格，換掉的是基本格。
+test("a rebuilt panel replaces a basic slot, not the already selected scale, when a second scale is picked", () => {
+  const first = panel(2, { rating: "explicit" });
+  const chipOf = (row, key) => row.querySelector(".skel-pose-scale").querySelectorAll(".skel-chip").find((chip) => chip.dataset.key === key);
+  chipOf(first.row, "pose:activity").click();
+  const withActivity = first.settings();
+  assert.ok(heatCellsLit(withActivity).includes("activity") || withActivity.offGroups.every((k) => k !== "pose:activity"));
+  // 用同一份設定新建一個面板（沒有先後紀錄），再點誘惑：活動還在
+  const rebuilt = panel(2, withActivity);
+  chipOf(rebuilt.row, "pose:tease").click();
+  const lit = rebuilt.settings().offGroups;
+  assert.ok(!lit.includes("pose:activity") && !lit.includes("pose:tease"), lit.join());
+});
+
+// Grok 4.7 第十輪審查：面板開著時調張數、熄掉一格之後，再點尺度格換掉的還是基本格（跟新建面板一樣）。
+test("an open panel keeps scales newest after count steps and toggles", () => {
+  const chipOf = (row, key) => row.querySelector(".skel-pose-scale").querySelectorAll(".skel-chip").find((chip) => chip.dataset.key === key);
+  const lit = (s) => ["activity", "tease", "flash", "sex"].filter((c) => !s.offGroups.includes(`pose:${c}`) && s.counts.pose > 0);
+  // 姿勢 2 點活動、點誘惑 → 調到 3 → 點走光：活動、誘惑、走光都在
+  const open = panel(2, { rating: "explicit" });
+  chipOf(open.row, "pose:activity").click();
+  chipOf(open.row, "pose:tease").click();
+  open.step(3);
+  chipOf(open.row, "pose:flash").click();
+  for (const c of ["activity", "tease", "flash"]) assert.ok(!open.settings().offGroups.includes(`pose:${c}`), `${c}: ${open.settings().offGroups}`);
+  assert.ok(lit(open.settings()).length >= 3);
+});
