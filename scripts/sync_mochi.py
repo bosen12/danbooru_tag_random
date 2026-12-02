@@ -29,7 +29,7 @@ W6 = ROOT / "web6"
 WEB = ROOT / "web"
 
 # 伺服器與它 import 的模組（根目錄）。
-ROOT_FILES = ["server.py", "assistant.py", "card_usage.py", "card_decks.py", "card_groups.py", "card_art_custom.py", "custom_cards.py", "discord_routes.py", "negative_prompts.py", "file_lock.py", "gen_log.py", "lora_scan.py", "recipes.py", "image_parse.py", "setup_tasks.py", "data_import.py", "workflows.py", "prompt_formats.py", "hardban.py", "config.example.json"]
+ROOT_FILES = ["server.py", "assistant.py", "card_usage.py", "card_decks.py", "card_groups.py", "card_art_custom.py", "custom_cards.py", "discord_routes.py", "negative_prompts.py", "file_lock.py", "gen_log.py", "lora_scan.py", "recipes.py", "image_parse.py", "setup_tasks.py", "data_import.py", "workflows.py", "prompt_formats.py", "hardban.py", "engine_host.py", "civitai_meta.py", "config.example.json"]
 # 啟動檔與伺服器會叫到的腳本（卡面下載與烘焙、放大模型、姿勢參考、修臉節點、ComfyUI 的 LoRA Manager）。
 SCRIPT_FILES = [
     "app_config.py", "bake_card_art.py", "card_thumbnails.py", "fetch_card_art.py", "card_art_pack.json", "fetch_pose_assets.py", "fetch_face_detailer.py", "fetch_tagger.py",
@@ -245,6 +245,9 @@ def plan() -> dict[str, Path]:
         files[rel] = ROOT / rel
     # 小工具（合併舊版烤好的卡面 card_tool/merge-cards.bat）：整個資料夾照搬。
     for rel in tracked("card_tool"):
+        files[rel] = ROOT / rel
+    # 內建生圖引擎（engine_host.py 開的，engine/vendor 是 ComfyUI 的推論核心）：整個資料夾照搬。
+    for rel in tracked("engine"):
         files[rel] = ROOT / rel
     for target, source in TEST_FILES.items():
         files["tests/" + target] = ROOT / "scripts" / source

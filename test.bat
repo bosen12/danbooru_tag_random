@@ -295,6 +295,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == built-in engine switching ==
+call %PY% scripts\test_engine_host.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == built-in engine API ==
 call %PY% scripts\test_engine_api.py
 if errorlevel 1 (

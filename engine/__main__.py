@@ -16,6 +16,7 @@ def configure_args():
     local.add_argument("--models-dir", type=Path, help="Model directory. Overrides the models folder under --comfy-root.")
     local.add_argument("--output-dir", type=Path, default=ENGINE_DIR / "output", help="Engine output and runtime files.")
     local.add_argument("--no-fast", action="store_true", help="Do not add the default --fast fp16_accumulation autotune (reproducible runs).")
+    local.add_argument("--parent-pid", type=int, help="Exit when this process (the Mochi server that started the engine) is gone.")
     local_args, core_args = local.parse_known_args()
     root = local_args.comfy_root.resolve() if local_args.comfy_root else None
     output = local_args.output_dir.resolve()
@@ -72,6 +73,7 @@ def configure_args():
     args.models_directory = str(models)
     effective_argv = [original_argv[0], "--output-directory", str(output),
                       "--preview-method", args.preview_method.value, *defaults, *core_args]
+    args.mochi_parent_pid = local_args.parent_pid
     return args, root, output, effective_argv
 
 
@@ -156,8 +158,31 @@ def configure_folders(args, root, output):
         folder_paths.add_model_folder_path(category, str(output / category))
 
 
+def watch_parent(pid):
+    """墨池伺服器開的引擎：伺服器不在了（關掉、當掉）就自己結束，不留在背景占顯示卡。"""
+    import threading
+    import time
+
+    import psutil
+
+    def loop():
+        while True:
+            time.sleep(2)
+            try:
+                alive = psutil.pid_exists(pid) and psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+            except psutil.Error:
+                alive = False
+            if not alive:
+                logging.info("Parent process %s is gone; engine exiting", pid)
+                os._exit(0)
+
+    threading.Thread(target=loop, name="parent-watch", daemon=True).start()
+
+
 def main():
     args, root, output, effective_argv = configure_args()
+    if args.mochi_parent_pid:
+        watch_parent(args.mochi_parent_pid)
     from comfy.cli_args import get_console_log_level
     import comfy.internal_logging  # Registers ComfyUI's DETAIL level.
     logging.basicConfig(level=get_console_log_level(args.verbose), format="%(levelname)s %(message)s")

@@ -39,7 +39,8 @@ def mochi_parsers():
         )
 
     selected = ast.Module(body=[node for node in tree.body if is_consumer(node)], type_ignores=[])
-    result = {"re": re, "struct": struct, "urllib": urllib}
+    # comfy_rejection_text 會問「現在送的是不是內建引擎」（engine_active）：預設當成 ComfyUI
+    result = {"re": re, "struct": struct, "urllib": urllib, "engine_active": lambda base=None: False}
     exec(compile(selected, str(ROOT / "server.py"), "exec"), result)
     return result
 
@@ -269,6 +270,14 @@ class EngineAPITest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["error"]["extra_info"]["class_type"], "NotInstalled")
         self.assertEqual(result["node_errors"], {})
         self.assertIn("NotInstalled", MOCHI["comfy_rejection_text"](result))
+        MOCHI["engine_active"] = lambda base=None: True
+        try:
+            # 送的是墨池內建引擎：不要叫人去 ComfyUI-Manager 裝節點，要講「開 ComfyUI」
+            text = MOCHI["comfy_rejection_text"](result)
+            self.assertIn("內建生圖引擎還不支援", text)
+            self.assertIn("NotInstalled", text)
+        finally:
+            MOCHI["engine_active"] = lambda base=None: False
 
         bad = workflow()
         bad["1"]["inputs"]["ckpt_name"] = "missing.safetensors"
