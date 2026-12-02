@@ -11,7 +11,7 @@ const hosts = [];
 
 /**
  * 登記一項實驗功能：enabled() 現在開著沒；set(on) 打開／關掉。
- * label、help 沒給的是 AI 助手（assistant.js，最早登記的那一項）。
+ * label、help、key 沒給的是 AI 助手（assistant.js，最早登記的那一項）。key 標在開關上（data-lab），測試靠它找。
  */
 export function registerLab(api) {
   hosts.push(api);
@@ -22,7 +22,7 @@ function row(host) {
   input.checked = !!host.enabled();
   input.addEventListener("change", () => host.set(input.checked));
   return [
-    el("label", { class: "switch lab-switch" }, input, host.label || "AI 助手（聊天室）"),
+    el("label", { class: "switch lab-switch", dataset: { lab: host.key || "assistant" } }, input, host.label || "AI 助手（聊天室）"),
     el("p", { class: "lab-help" }, host.help || "打開後頂欄多一顆朱色印章（墨池助手），可以用一句話交代助手查牌、配牌、改規則、抽一輪。關掉就跟原本一模一樣，還沒執行的助手操作都會取消。"),
   ];
 }

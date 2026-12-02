@@ -11,6 +11,7 @@ import { toast } from "./ui.js";
 
 export function mountEngineLab() {
   registerLab({
+    key: "engine",
     label: "內建生圖引擎（ComfyUI 沒開時自動用）",
     help: "打開後，ComfyUI 沒開或當掉時，墨池會自己在背景開內建引擎生圖（SDXL 底模＋LoRA；高清修復、修臉、其他底模家族還是要 ComfyUI）；ComfyUI 開了就換回去。要先開過一次 ComfyUI，墨池才知道借用哪個 Python。",
     enabled: () => !!linkEngine(),
