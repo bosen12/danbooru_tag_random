@@ -3,7 +3,7 @@
 // （scripts/build_tag_map.py 從全站資料算）。永遠不抽的字和禁用角色一律不顯示。
 import { indexLexicon, mutexSiblings, applyPin, drawOne, defaultSettings, sanitizeSettings, mulberry32, HEATS } from "./engine.js";
 import { HARD_BANNED, artFile, cardSuit } from "./card-art.js";
-import { AUDIT_KINDS, auditRules, auditLine } from "./audit.js";
+import { AUDIT_KINDS, REVIEW_DECISIONS, auditRules, auditLine } from "./audit.js";
 
 const $ = (s) => document.querySelector(s);
 const stage = $("#stage");
@@ -834,8 +834,13 @@ function auditRow(kind, r, i) {
   const sug = document.createElement("span");
   sug.className = "ar-suggest";
   sug.textContent = auditSuggest(kind, r);
+  if (r.review) {
+    // 審過了：換成審查的決定，滑過看理由
+    li.classList.add("reviewed", "d-" + r.review.decision);
+    sug.textContent = `已審：${REVIEW_DECISIONS[kind]?.[r.review.decision] || r.review.decision}`;
+  }
   row.append(cards, nums, sug);
-  row.title = auditLine(kind, r, zhOf);
+  row.title = auditLine(kind, r, zhOf) + (r.review ? `\n審查（${r.review.by}）：${r.review.reason}` : "");
   row.addEventListener("click", () => openPair(r.a, r.b));
   const seen = document.createElement("button");
   seen.type = "button";
@@ -863,7 +868,8 @@ function paintAuditTabs() {
   let open = 0;
   for (const [kind, info] of Object.entries(AUDIT_KINDS)) {
     const list = audit[kind];
-    const seen = list.filter((r) => auditSeen.has(auditKey(kind, r))).length;
+    // 審過的（rule_audit_review.json）算看過
+    const seen = list.filter((r) => r.review || auditSeen.has(auditKey(kind, r))).length;
     open += list.length - seen;
     const b = document.createElement("button");
     b.type = "button";
@@ -874,7 +880,8 @@ function paintAuditTabs() {
     const n = document.createElement("em");
     n.textContent = list.length;
     const prog = document.createElement("small");
-    prog.textContent = seen ? `看過 ${seen}` : "";
+    const reviewed = list.filter((r) => r.review).length;
+    prog.textContent = [reviewed && `已審 ${reviewed}`, seen - reviewed > 0 && `看過 ${seen - reviewed}`].filter(Boolean).join("・");
     const meter = document.createElement("i");
     meter.style.setProperty("--v", list.length ? seen / list.length : 0);
     b.append(name, n, prog, meter);
@@ -940,8 +947,10 @@ function openAudit() {
     $("#audit-blurb").textContent = "體檢中…";
     $("#audit-list").replaceChildren();
     // 先把框畫出來，下一輪再算（整份要幾百毫秒）
-    setTimeout(() => {
-      audit = auditRules({ lex, links: data._links, visible, mutexSiblings, zhOf });
+    // 審查檔沒有也照算（只是全部顯示待審）
+    const review = fetch("rule_audit_review.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    setTimeout(async () => {
+      audit = auditRules({ lex, links: data._links, visible, mutexSiblings, zhOf, review: await review });
       paintAuditTabs();
       paintAuditList();
     }, 30);
@@ -973,7 +982,8 @@ function setupAudit() {
     if (!audit) return;
     const hide = $("#audit-hide").checked;
     const rows = audit[auditKind].filter((r) => !hide || !auditSeen.has(auditKey(auditKind, r)));
-    const text = [`規則體檢・${AUDIT_KINDS[auditKind].label}（${rows.length} 條）`, AUDIT_KINDS[auditKind].blurb, "", ...rows.map((r) => "- " + auditLine(auditKind, r, zhOf))].join("\n");
+    const text = [`規則體檢・${AUDIT_KINDS[auditKind].label}（${rows.length} 條）`, AUDIT_KINDS[auditKind].blurb, "",
+      ...rows.map((r) => "- " + auditLine(auditKind, r, zhOf) + (r.review ? `　→ 已審：${REVIEW_DECISIONS[auditKind]?.[r.review.decision] || r.review.decision}（${r.review.reason}）` : ""))].join("\n");
     const btn = e.currentTarget;
     try {
       await navigator.clipboard.writeText(text);

@@ -98,8 +98,9 @@ function reach(lex, tag, rels, memo) {
  * @param {(t:string)=>boolean} o.visible  看得到的牌（hardban、禁用角色、不在詞庫的回 false）
  * @param {(lex:object, t:string)=>string[]} o.mutexSiblings  引擎的同格互斥
  * @param {(t:string)=>string} [o.zhOf]
+ * @param {object} [o.review]  web/rule_audit_review.json（審過的決定），有的話每列帶 review、待審的排前面
  */
-export function auditRules({ lex, links, visible, mutexSiblings, zhOf = (t) => lex.byTag.get(t)?.zh || t }) {
+export function auditRules({ lex, links, visible, mutexSiblings, zhOf = (t) => lex.byTag.get(t)?.zh || t, review = null }) {
   const L = AUDIT_LIMITS;
   const { posts, pairOf } = linkIndex(links);
   const chain = new Map(), family = new Map();
@@ -112,7 +113,9 @@ export function auditRules({ lex, links, visible, mutexSiblings, zhOf = (t) => l
     return mx.get(t);
   };
   const out = { mutex: [], missing: [], weak: [], same: [] };
-  const skipped = { lineage: 0, cast: 0, chained: 0 };
+  const skipped = { lineage: 0, cast: 0, chained: 0, alt: 0 };
+  // 新舊名（scripts/alt_names.json → 詞庫的 altOf）：刻意兩張都留、同格互斥、資料集裡是同一個 tag，不算毛病
+  const isAlt = (a, b) => lex.byTag.get(a)?.altOf === b || lex.byTag.get(b)?.altOf === a;
 
   // 一對一對看（每對只看一次）
   const seen = new Set();
@@ -130,6 +133,7 @@ export function auditRules({ lex, links, visible, mutexSiblings, zhOf = (t) => l
       if (ba > ab) [a, b, ab, ba] = [y, x, ba, ab];
       const pa = posts(a), pb = posts(b);
       const row = { a, b, cos, ab, ba, pa, pb };
+      if (isAlt(a, b)) { skipped.alt++; continue; }
 
       if (cos >= L.sameCos && pa === pb && pa >= L.samePosts) {
         out.same.push({ ...row, sameZh: zhOf(a) === zhOf(b) });
@@ -170,7 +174,33 @@ export function auditRules({ lex, links, visible, mutexSiblings, zhOf = (t) => l
   out.missing.sort((x, y) => y.ba - x.ba || y.pa - x.pa);
   out.weak.sort((x, y) => x.ab - y.ab || y.pa - x.pa);
   out.same = sameGroups(out.same, zhOf);
+  if (review) attachReview(out, review);
   return { ...out, skipped };
+}
+
+/** 一列的審查鍵：同一對牌不管誰在前都一樣。 */
+export function reviewKey(kind, tags) {
+  return kind + ":" + [...tags].sort().join("|");
+}
+
+/** 審過的決定：每類能下的決定。kin 寫進詞庫（merge_lexicon.py 讀 web/rule_audit_review.json），其餘只是記錄。 */
+export const REVIEW_DECISIONS = {
+  mutex: { kin: "改成親戚", keep: "保留互斥" },
+  missing: { implies: "補成附帶", kin: "連成親戚", keep: "維持分開" },
+  weak: { keep: "保留附帶", drop: "拿掉附帶", wrong: "附帶錯了", free: "室內外都行" },
+  same: { keep: "照舊", flag: "要實測" },
+};
+
+function attachReview(out, review) {
+  const map = new Map((review.decisions || []).map((d) => [reviewKey(d.kind, d.tags), d]));
+  for (const kind of Object.keys(out)) {
+    for (const r of out[kind]) {
+      const d = map.get(reviewKey(kind, r.tags || [r.a, r.b]));
+      if (d) r.review = d;
+    }
+    // 待審的排前面，其餘照原本的順序
+    out[kind] = out[kind].map((r, i) => [r, i]).sort((x, y) => Number(!!x[0].review) - Number(!!y[0].review) || x[1] - y[1]).map((x) => x[0]);
+  }
 }
 
 /** 同一個 tag 的對連成一組：胸針、藍胸針、紅胸針、綠胸針 → 一列。 */

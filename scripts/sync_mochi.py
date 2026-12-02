@@ -143,6 +143,8 @@ EXTRA_WEB += ["trace-copy.js"]
 EXTRA_WEB += ["related_tags.json", "tag_wiki.json"]
 # 牌系（tagmap-view.js）的 Danbooru 數字：伺服器 /api/tag-links 讀，網頁不直接載入，爬不到。
 EXTRA_WEB += ["tag_links.json"]
+# 規則體檢審過的決定：merge_lexicon.py 重做詞庫要讀（親戚、附帶），網頁不載入，爬不到。
+EXTRA_WEB += ["rule_audit_review.json"]
 
 # (開源版的路徑, 原字串, 換成) —— 原字串找不到就印 WARN。
 REWRITES = [

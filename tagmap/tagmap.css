@@ -360,6 +360,11 @@ body {
 .audit-seen:hover { color: var(--color-ink); border-color: var(--color-good); }
 .audit-seen[aria-pressed="true"] { color: var(--color-good); border-color: oklch(76% 0.13 150 / 0.5); background: oklch(76% 0.13 150 / 0.08); }
 .audit-seen[aria-pressed="true"]::before { content: "✓ "; }
+/* 審過的：決定換成章，改了規則的（親戚、附帶、拿掉）綠色，維持原樣的灰色 */
+.audit-item.reviewed .ar-suggest { color: var(--color-muted); border-color: oklch(40% 0.016 250); background: none; }
+.audit-item.reviewed:is(.d-kin, .d-implies, .d-drop, .d-wrong, .d-free) .ar-suggest { color: var(--color-good); border-color: oklch(76% 0.13 150 / 0.45); background: oklch(76% 0.13 150 / 0.08); }
+.audit-item.reviewed.d-flag .ar-suggest { color: var(--color-gold); border-color: oklch(80% 0.11 80 / 0.45); }
+.audit-item.reviewed .audit-row { box-shadow: none; }
 .audit-item.seen .audit-row { opacity: .38; }
 .audit-item.seen .audit-row:hover { opacity: .8; }
 
