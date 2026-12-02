@@ -301,6 +301,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == built-in engine runtime download ==
+call %PY% scripts\test_engine_runtime.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == built-in engine API ==
 call %PY% scripts\test_engine_api.py
 if errorlevel 1 (

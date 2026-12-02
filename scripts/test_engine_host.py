@@ -196,8 +196,60 @@ server._PING["val"] = None
 server.ENGINE.pick = lambda base, wait=0.0: base
 ping = server.ping()
 ok("打開後 ping 回報引擎狀態", isinstance(ping.get("engine"), dict) and "state" in ping["engine"] and ping["engine"]["active"] is False, str(ping.get("engine")))
+# ---------- 用內建引擎時：修臉、姿勢參考不開放，高清修復還不支援 ----------
+server.ENGINE.port, server.ENGINE.state = 65530, "ready"
+server.ENGINE.pick = lambda base, wait=0.0: server.ENGINE.url
+ok("正在用內建引擎", server.engine_active())
+fs = server.face_status()
+ok("修臉：內建引擎不開放（專案主指定的說法）", fs["ready"] is False and fs["why"] == "內建引擎不開放修臉：要修臉請開 ComfyUI", str(fs))
+for mode, want in (("face", server.ENGINE_NO_FACE), ("quick", server.ENGINE_NO_HIRES)):
+    try:
+        server.prepare_hires({"hires": {"mode": mode, "scale": 1.5, "image": "/api/image?filename=case_00001_.png&subfolder=danbooru_case&type=output"}, "positive": "1girl"})
+        got = "沒擋"
+    except server.HiresError as exc:
+        got = str(exc)
+    except Exception as exc:  # noqa: BLE001
+        got = f"{type(exc).__name__}: {exc}"
+    ok(f"{'修臉' if mode == 'face' else '高清修復'}的請求先擋下來、講開 ComfyUI", got == want, got)
+try:
+    server.prepare_workflow({"positive": "1girl", "pose": {"name": "danbooru_pose/pose_0123456789abcdef.png", "strength": 1, "end": 1}})
+    got = "沒擋"
+except server.PoseError as exc:
+    got = str(exc)
+except Exception as exc:  # noqa: BLE001
+    got = f"{type(exc).__name__}: {exc}"
+ok("姿勢參考：內建引擎不開放", got == server.ENGINE_NO_POSE == "內建引擎不開放姿勢參考：要用姿勢參考請開 ComfyUI", got)
+server.ENGINE.port, server.ENGINE.state = None, "off"
+
+# 頂欄「內建」面板的顯示卡名稱：ComfyUI 的「cuda:0 NVIDIA GeForce RTX 5070 Ti : native」只留名稱
+import io  # noqa: E402
+import urllib.request as _ur  # noqa: E402
+
+_orig_open = _ur.urlopen
+
+
+class _Resp(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+_ur.urlopen = lambda url, timeout=3: _Resp(json.dumps({"system": {"pytorch_version": "2.11.0+cu130", "python_version": "3.13.12 (tags/v3.13.12)"}, "devices": [{"name": "cuda:0 NVIDIA GeForce RTX 5070 Ti : native", "type": "cuda", "vram_total": 17094475776, "vram_free": 15000000000}]}).encode("utf-8"))
+server.ENGINE.port, server.ENGINE.state = 65530, "ready"
+sysinfo = server.engine_system()
+server.ENGINE.port, server.ENGINE.state = None, "off"
+_ur.urlopen = _orig_open
+ok("面板：顯示卡名稱只留名字", sysinfo and sysinfo["devices"][0]["name"] == "NVIDIA GeForce RTX 5070 Ti", str(sysinfo))
+ok("面板：PyTorch、Python 版本", sysinfo and sysinfo["pytorch"] == "2.11.0+cu130" and sysinfo["python"] == "3.13.12", str(sysinfo))
+ok("引擎沒在跑：面板沒有系統資訊", server.engine_system() is None)
+
 server.set_engine_enabled(False)
 ok("關掉：設定存起來", json.loads((TMP / "settings.json").read_bytes().decode("utf-8")).get("builtinEngine") is False)
+server.ENGINE.port, server.ENGINE.state = 65530, "ready"
+ok("關著時修臉照舊問 ComfyUI（不說內建引擎）", "內建引擎" not in str(server.face_status(fetch=lambda path: {})))
+server.ENGINE.port, server.ENGINE.state = None, "off"
 
 print("\nok" if not failed else f"\n{failed} 項沒過")
 sys.exit(1 if failed else 0)
