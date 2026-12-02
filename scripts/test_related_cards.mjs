@@ -54,7 +54,7 @@ globalThis.document = {
   addEventListener() {},
 };
 
-const { normTag, relatedDots, relatedDotLabel, relatedValue, filterRelated, loadRelated, clearRelatedCache, wikiAllowed, trailTo, TRAIL_MAX, pickRelated, DOT_MIN } = await import(
+const { normTag, relatedDots, relatedDotLabel, relatedValue, relatedPct, relatedShareText, filterRelated, loadRelated, clearRelatedCache, wikiAllowed, trailTo, TRAIL_MAX, pickRelated, DOT_MIN } = await import(
   pathToFileURL(join(root, "web6/related.js")).href
 );
 
@@ -143,6 +143,9 @@ ok("wiki：禁用角色不顯示", !wikiAllowed("anya_(spy_x_family)", { charact
 ok("wiki：空名字不顯示", !wikiAllowed("", {}));
 // 滑鼠放在點上看相關值。
 ok("相關值兩位小數", relatedValue(611) === "0.61" && relatedValue(50) === "0.05" && relatedValue(1000) === "1.00" && relatedValue("x") === "");
+// 2026-12-02：電腦版相關值後面多一個 %（這張的圖裡有多少也標了它），提示裡兩個方向都寫
+ok("單向比例：100% 不寫小數、小的留一位、-1 不顯示", relatedPct(1000) === "100%" && relatedPct(88) === "8.8%" && relatedPct(120) === "12%" && relatedPct(-1) === "" && relatedPct("x") === "");
+ok("提示的方向兩句", relatedShareText([1000, 88]) === "這張的圖 100% 也有它・它的圖 8.8% 有這張" && relatedShareText([1000, -1]) === "這張的圖 100% 也有它" && relatedShareText(null) === "");
 // 麵包屑：點回路上的牌就退回那一步（不繞圈）；太長只留最後 TRAIL_MAX 張。
 ok("麵包屑：新的牌接在後面", JSON.stringify(trailTo("pleated skirt", ["school uniform", "serafuku"])) === JSON.stringify(["school uniform", "serafuku"]));
 ok("麵包屑：點回路上的牌退回那一步", JSON.stringify(trailTo("School_Uniform", ["school uniform", "serafuku"])) === "[]" && JSON.stringify(trailTo("serafuku", ["school uniform", "serafuku", "neckerchief"])) === JSON.stringify(["school uniform"]));
@@ -464,7 +467,7 @@ except SystemExit:
 server._RELATED_OVERRIDE = work / "missing.json"
 server._WIKI_OVERRIDE = work / "missing-wiki.json"
 missing = server.related_payload(["school uniform"])
-ok("沒有關聯檔回空的", missing == {"ok": True, "items": {}, "wiki": {}, "wikiZh": {}, "guard": []}, str(missing))
+ok("沒有關聯檔回空的", missing == {"ok": True, "items": {}, "share": {}, "wiki": {}, "wikiZh": {}, "guard": []}, str(missing))
 
 bad = work / "bad.json"
 bad.write_text("{", encoding="utf-8")
@@ -495,6 +498,17 @@ ok(
   str(one["items"].get("school uniform")),
 )
 ok("guard 名單照檔案回給網頁再擋一次", one["guard"] == ["family", "yor briar", "kindergarten"])
+# 雙向比例另放 share 欄（tag_links.json，牌系同一份）：items 格式不變；查不到的對方不給
+links_doc = {"tags": ["school uniform", "serafuku", "loli"], "posts": [100, 50, 10], "links": [[1, 600, 800, 900, 2, 500, 500, 500], [], []]}
+lp = work / "tag_links.json"
+lp.write_text(json.dumps(links_doc), encoding="utf-8")
+server._TAG_LINKS_OVERRIDE = lp
+two = server.related_payload(["school uniform"])
+ok("share：[P(對方|這張), P(這張|對方)]，只給清單裡有的", two["share"] == {"school uniform": {"serafuku": [800, 900]}}, str(two.get("share")))
+ok("share 不改 items", two["items"]["school uniform"] == [["serafuku", 600], ["not a real tag", 150]])
+server._TAG_LINKS_OVERRIDE = work / "missing-links.json"
+ok("tag_links 不在：share 空的、不壞", server.related_payload(["school uniform"])["share"] == {})
+server._TAG_LINKS_OVERRIDE = None
 ok("family 是 guard 又不是角色：沒有清單", "family" not in server.related_payload(["family"])["items"])
 yor = server.related_payload(["yor briar"])
 ok("guard 裡的角色仍有自己的清單，值照樣擋", yor["items"].get("yor briar") == [["gold hairband", 328]], str(yor))
