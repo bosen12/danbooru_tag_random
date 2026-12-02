@@ -19,6 +19,7 @@ const SECTORS = {
 };
 
 let data, lex, links, tagIndex, banned, center = null;
+let ruleIndex;
 const trail = [];
 
 function visible(tag) {
@@ -48,25 +49,50 @@ function posts(tag) {
   return i == null ? -1 : data._links.posts[i];
 }
 
+// 兩端共用同一條規則；同一對牌可以同時有 bind 和 implies。
+function indexRules(items) {
+  const up = new Map(), down = new Map();
+  function append(index, tag, edge) {
+    if (!index.has(tag)) index.set(tag, []);
+    index.get(tag).push(edge);
+  }
+  for (const item of items) {
+    if (!visible(item.tag)) continue;
+    const targets = new Map();
+    for (const rel of ["implies", "bind", "kin"]) {
+      for (const target of item[rel] || []) {
+        if (target === item.tag || !visible(target)) continue;
+        if (!targets.has(target)) {
+          const edge = { source: item.tag, target, types: [] };
+          targets.set(target, edge);
+          append(up, item.tag, edge);
+          append(down, target, edge);
+        }
+        const types = targets.get(target).types;
+        if (!types.includes(rel)) types.push(rel);
+      }
+    }
+  }
+  for (const list of down.values()) {
+    list.sort((a, b) => Number(a.types[0] === "kin") - Number(b.types[0] === "kin")
+      || posts(b.source) - posts(a.source) || zhOf(a.source).localeCompare(zhOf(b.source)));
+  }
+  return { up, down };
+}
+
 /** 中間這張的四個方位。 */
 function relations(tag) {
-  const it = lex.byTag.get(tag);
   const seen = new Set([tag]);
   const take = (list, rel) => list.filter((t) => visible(t) && !seen.has(t)).map((t) => (seen.add(t), { tag: t, rel }));
-  const up = [
-    ...take(it.implies || [], "implies"),
-    ...take(it.bind || [], "bind"),
-    ...take(it.kin || [], "kin"),
-  ];
-  const carriers = [], kinKids = [];
-  for (const x of data.tags) {
-    if (x.tag === tag || !visible(x.tag)) continue;
-    if ((x.implies || []).includes(tag) || (x.bind || []).includes(tag)) carriers.push(x.tag);
-    else if ((x.kin || []).includes(tag)) kinKids.push(x.tag);
+  function neighbors(edges, endpoint) {
+    return (edges || []).map((rule) => {
+      const other = rule[endpoint];
+      seen.add(other);
+      return { tag: other, rel: rule.types[0], rule };
+    });
   }
-  // 下位：子款式的圖幾乎都標了父牌（比例全是 100%，排不出先後），直接照 Danbooru 圖數，常見的在前
-  const byPosts = (a, b) => posts(b) - posts(a) || zhOf(a).localeCompare(zhOf(b));
-  const down = [...take(carriers.sort(byPosts), "implies"), ...take(kinKids.sort(byPosts), "kin")];
+  const up = neighbors(ruleIndex.up.get(tag), "target");
+  const down = neighbors(ruleIndex.down.get(tag), "source");
   // 同格互斥：隔代的（同一條附帶鏈）固定在最前；其餘照 cos —— 兩邊都常一起標才高，
   // 「規則說互斥、Danbooru 卻常一起出現」的浮上來。單邊比例會讓細款式（必標父牌）永遠排第一。
   const mx = mutexSiblings(lex, tag).filter(visible);
@@ -213,6 +239,13 @@ function nodeEl(n) {
   el.style.setProperty("--suit", suitVar(n.tag));
   el.dataset.tag = n.tag;
   el.appendChild(art(n.tag, "art"));
+  if (n.rule) {
+    const label = document.createElement("span");
+    label.className = "rule-label";
+    label.textContent = ruleLabel(n.rule);
+    el.appendChild(label);
+    el.title = ruleDescription(n.rule);
+  }
   const p = pair(center, n.tag);
   if (p) {
     const b = document.createElement("b");
@@ -493,6 +526,14 @@ const REL_TEXT = {
   cos: "Danbooru 常一起標（規則沒寫）",
 };
 
+function ruleLabel(rule) {
+  return rule.types.map((rel) => REL_TEXT[rel]).join("・");
+}
+
+function ruleDescription(rule) {
+  return `${ruleLabel(rule)}　${zhOf(rule.source)} → ${zhOf(rule.target)}`;
+}
+
 function showDetail(n) {
   const box = $("#detail");
   box.hidden = false;
@@ -500,8 +541,7 @@ function showDetail(n) {
   for (const p of edgeLayer.children) p.classList.toggle("lit", p.dataset.tag === n.tag);
   for (const el of nodesEl.querySelectorAll(".node")) el.classList.toggle("lit", el.dataset.tag === n.tag);
   const h = document.createElement("h3");
-  const dir = n.key === "up" ? `${zhOf(center)} → ${zhOf(n.tag)}` : n.key === "down" ? `${zhOf(n.tag)} → ${zhOf(center)}` : `${zhOf(center)} ↔ ${zhOf(n.tag)}`;
-  h.textContent = `${REL_TEXT[n.rel]}　${dir}`;
+  h.textContent = n.rule ? ruleDescription(n.rule) : `${REL_TEXT[n.rel]}　${zhOf(center)} ↔ ${zhOf(n.tag)}`;
   box.appendChild(h);
   const line = n.rel === "mutex" && lineage(center, n.tag);
   if (line) {
@@ -608,7 +648,8 @@ function showMore(key) {
     const p = pair(center, n.tag);
     b.innerHTML = "";
     const z = document.createElement("span");
-    z.textContent = zhOf(n.tag);
+    // 方向看區塊標題就知道（上位／下位），每列只寫規則種類和對方，不重複中間那張
+    z.textContent = n.rule ? `${ruleLabel(n.rule)}　${zhOf(n.tag)}` : zhOf(n.tag);
     const e = document.createElement("span");
     e.className = "en";
     e.textContent = n.tag;
@@ -616,6 +657,7 @@ function showMore(key) {
     s.textContent = p ? pct(p.ab) : "";
     b.append(z, e, s);
     b.addEventListener("mouseenter", () => showDetail(n));
+    b.addEventListener("focus", () => showDetail(n));
     b.addEventListener("click", () => go(n.tag));
     li.appendChild(b);
     ul.appendChild(li);
@@ -710,6 +752,7 @@ async function boot() {
   banned = new Set([...HARD_BANNED, ...(data.characterBan || []).map((x) => String(x).toLowerCase())]);
   lex = indexLexicon(data);
   tagIndex = new Map(linkData.tags.map((t, i) => [t, i]));
+  ruleIndex = indexRules(lex.byTag.values());
   links = new Map();
   linkData.links.forEach((flat, i) => {
     const m = new Map();
