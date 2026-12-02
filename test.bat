@@ -84,6 +84,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == tag map view ==
+call node scripts\test_tagmap_view.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == implies review ==
 call node scripts\test_implies_review.mjs
 if errorlevel 1 (

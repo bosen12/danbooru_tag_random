@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-rem tag relation map (tagmap/): read-only, needs web/cards and tagmap/tag_links.json
+rem tag relation map (tagmap/): read-only, needs web/cards and web/tag_links.json
 rem rebuild the numbers with: python scripts\build_tag_map.py
 set "WEB_DIR=tagmap"
 set "PORT=8802"

@@ -11,7 +11,7 @@
 2026-11-30 專案主：永遠不抽的字（HARD_BANNED）和禁用角色資料照算、照存，只在顯示時擋
 （tagmap.js 的 visible() 比對 HARD_BANNED＋characterBan），跟 related_tags.json 同一套做法。
 
-用法：python scripts/build_tag_map.py            # 寫 tagmap/tag_links.json
+用法：python scripts/build_tag_map.py            # 寫 web/tag_links.json（牌系頁、墨池的 /api/tag-links 共用）
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import related_from_dataset as rfd  # noqa: E402
 from fetch_related_tags import crawl_tags  # noqa: E402
 
-OUT = ROOT / "tagmap" / "tag_links.json"
+OUT = ROOT / "web" / "tag_links.json"
 TOP = 24
 MIN_LIFT = 1.5
 RULE_MIN_SHARE = 0.02

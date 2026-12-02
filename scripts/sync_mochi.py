@@ -80,6 +80,7 @@ TEST_FILES = {
     "test_era_mix_rating_free.mjs": "test_era_mix_rating_free.mjs",
     "test_tab_sync.mjs": "test_tab_sync.mjs",
     "test_card_search.mjs": "test_card_search.mjs",
+    "test_tagmap_view.mjs": "test_tagmap_view.mjs",
     "test_skel_random.mjs": "test_skel_random.mjs",
     "test_hires_stop_browser.mjs": "test_hires_stop_browser.mjs",
     "test_ai_reference.mjs": "test_ai_reference.mjs",
@@ -140,6 +141,8 @@ EXTRA_WEB = ["vendor/three/LICENSE", "vendor/opencc/LICENSE", "vendor/opencc/NOT
 EXTRA_WEB += ["trace-copy.js"]
 # 伺服器讀的資料（網頁不直接載，爬不到）：卡片詳情的「相關的牌」、Danbooru wiki 說明。
 EXTRA_WEB += ["related_tags.json", "tag_wiki.json"]
+# 牌系（tagmap-view.js）的 Danbooru 數字：伺服器 /api/tag-links 讀，網頁不直接載入，爬不到。
+EXTRA_WEB += ["tag_links.json"]
 
 # (開源版的路徑, 原字串, 換成) —— 原字串找不到就印 WARN。
 REWRITES = [
