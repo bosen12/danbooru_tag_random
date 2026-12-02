@@ -34,3 +34,12 @@ zipu/art/manifest.json
 
 # /graphify 產的知識圖（本機查程式用，不進版控、也不同步到開源版）
 graphify-out/
+
+# 墨池桌面版（desktop/）：編譯產物和複製到根目錄的 exe 不進版控
+desktop/target/
+desktop/gen/
+/墨池桌面版.exe
+
+# Mochi built-in engine runtime files and local models
+/engine/output/
+/engine/models/

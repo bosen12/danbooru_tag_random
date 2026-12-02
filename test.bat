@@ -289,6 +289,18 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == LoRA Civitai metadata ==
+call %PY% scripts\test_civitai_meta.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == built-in engine API ==
+call %PY% scripts\test_engine_api.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == FaceDetailer install ==
 call %PY% scripts\test_fetch_face.py
 if errorlevel 1 (
