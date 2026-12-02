@@ -3,6 +3,7 @@
 // （scripts/build_tag_map.py 從全站資料算）。永遠不抽的字和禁用角色一律不顯示。
 import { indexLexicon, mutexSiblings, applyPin, drawOne, defaultSettings, sanitizeSettings, mulberry32, HEATS } from "./engine.js";
 import { HARD_BANNED, artFile, cardSuit } from "./card-art.js";
+import { AUDIT_KINDS, auditRules, auditLine } from "./audit.js";
 
 const $ = (s) => document.querySelector(s);
 const stage = $("#stage");
@@ -268,7 +269,7 @@ function nodeEl(n) {
   en.className = "en";
   en.textContent = n.tag;
   el.append(zh, en);
-  el.addEventListener("mouseenter", () => showDetail(n));
+  el.addEventListener("mouseenter", () => { if (!hoverHeld) showDetail(n); });
   el.addEventListener("focus", () => showDetail(n));
   el.addEventListener("click", () => go(n.tag, el));
   return el;
@@ -735,6 +736,258 @@ function setupSearch() {
   });
 }
 
+/* ---------- 規則體檢 ---------- */
+
+const AUDIT_SEEN_KEY = "tagmap.audit.seen.v1";
+const AUDIT_TAB_KEY = "tagmap.audit.tab.v1";
+let audit = null; // auditRules 的結果，第一次打開才算
+let auditKind = "mutex";
+let auditSeen = new Set();
+let auditCloseTimer = 0;
+
+function storeGet(k) {
+  try { return localStorage.getItem(k); } catch { return null; }
+}
+function storeSet(k, v) {
+  try { localStorage.setItem(k, v); } catch { /* 私密視窗：只是不記 */ }
+}
+
+const auditKey = (kind, r) => `${kind}:${(r.tags || [r.a, r.b]).join("|")}`;
+
+function auditSuggest(kind, r) {
+  if (kind === "mutex") return r.suggest === "kin" ? "建議：改成親戚" : "建議：拿掉互斥";
+  if (kind === "missing") return "建議：連成親戚";
+  if (kind === "weak") return "建議：看要不要留";
+  return r.sameZh ? "詞庫重複了" : "這幾張的比例不能信";
+}
+
+function miniCard(tag) {
+  const c = document.createElement("span");
+  c.className = "ar-card";
+  c.style.setProperty("--suit", suitVar(tag));
+  c.appendChild(art(tag, "art"));
+  const t = document.createElement("span");
+  t.className = "ar-name";
+  const z = document.createElement("span");
+  z.textContent = zhOf(tag);
+  const e = document.createElement("span");
+  e.className = "en";
+  e.textContent = tag;
+  t.append(z, e);
+  c.appendChild(t);
+  return c;
+}
+
+function bar(v, label) {
+  const s = document.createElement("span");
+  s.className = "bar";
+  s.title = label;
+  const track = document.createElement("i");
+  track.style.setProperty("--v", v < 0 ? 0 : Math.min(1, v / 1000));
+  const b = document.createElement("b");
+  b.textContent = v < 0 ? "<2%" : pct(v);
+  const small = document.createElement("small");
+  small.textContent = label;
+  s.append(b, track, small);
+  return s;
+}
+
+function auditRow(kind, r, i) {
+  const li = document.createElement("li");
+  li.className = `audit-item k-${kind}`;
+  li.dataset.key = auditKey(kind, r);
+  if (i < 18) li.style.setProperty("--i", i);
+  else li.classList.add("late");
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "audit-row";
+  const cards = document.createElement("span");
+  const tags = r.tags || [r.a, r.b];
+  // 兩張：左 ⟷ 右；三張以上（同一個 tag 的一組）：排成格子，不畫連接符號
+  cards.className = tags.length === 2 ? "ar-cards pair" : "ar-cards group";
+  tags.forEach((t, k) => {
+    if (k && tags.length === 2) {
+      const link = document.createElement("i");
+      link.className = "ar-link";
+      link.textContent = kind === "same" ? "=" : kind === "weak" ? "→" : "⟷";
+      cards.appendChild(link);
+    }
+    cards.appendChild(miniCard(t));
+  });
+  const nums = document.createElement("span");
+  nums.className = "ar-nums";
+  if (kind === "same") {
+    const s = document.createElement("span");
+    s.className = "ar-posts";
+    s.textContent = `${tags.length} 張牌，同一份 ${r.pa.toLocaleString()} 張圖`;
+    nums.appendChild(s);
+  } else {
+    nums.appendChild(bar(r.ab, `有「${zhOf(r.a)}」的圖也標了「${zhOf(r.b)}」`));
+    if (kind !== "weak") nums.appendChild(bar(r.ba, `有「${zhOf(r.b)}」的圖也標了「${zhOf(r.a)}」`));
+    else {
+      const s = document.createElement("span");
+      s.className = "ar-posts";
+      s.textContent = `${r.rels.map((x) => REL_TEXT[x]).join("・")}・「${zhOf(r.a)}」${r.pa.toLocaleString()} 張圖`;
+      nums.appendChild(s);
+    }
+  }
+  const sug = document.createElement("span");
+  sug.className = "ar-suggest";
+  sug.textContent = auditSuggest(kind, r);
+  row.append(cards, nums, sug);
+  row.title = auditLine(kind, r, zhOf);
+  row.addEventListener("click", () => openPair(r.a, r.b));
+  const seen = document.createElement("button");
+  seen.type = "button";
+  seen.className = "audit-seen";
+  seen.textContent = "看過";
+  seen.setAttribute("aria-pressed", String(auditSeen.has(li.dataset.key)));
+  li.classList.toggle("seen", auditSeen.has(li.dataset.key));
+  seen.addEventListener("click", () => {
+    // 看過的變淡、留在原位，再按一次就回來（不補位）
+    const on = !auditSeen.has(li.dataset.key);
+    if (on) auditSeen.add(li.dataset.key);
+    else auditSeen.delete(li.dataset.key);
+    storeSet(AUDIT_SEEN_KEY, JSON.stringify([...auditSeen]));
+    seen.setAttribute("aria-pressed", String(on));
+    li.classList.toggle("seen", on);
+    paintAuditTabs();
+  });
+  li.append(row, seen);
+  return li;
+}
+
+function paintAuditTabs() {
+  const nav = $("#audit-tabs");
+  nav.replaceChildren();
+  let open = 0;
+  for (const [kind, info] of Object.entries(AUDIT_KINDS)) {
+    const list = audit[kind];
+    const seen = list.filter((r) => auditSeen.has(auditKey(kind, r))).length;
+    open += list.length - seen;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `audit-tab k-${kind}`;
+    b.setAttribute("aria-pressed", String(kind === auditKind));
+    const name = document.createElement("span");
+    name.textContent = info.label;
+    const n = document.createElement("em");
+    n.textContent = list.length;
+    const prog = document.createElement("small");
+    prog.textContent = seen ? `看過 ${seen}` : "";
+    const meter = document.createElement("i");
+    meter.style.setProperty("--v", list.length ? seen / list.length : 0);
+    b.append(name, n, prog, meter);
+    b.addEventListener("click", () => {
+      if (kind === auditKind) return;
+      auditKind = kind;
+      storeSet(AUDIT_TAB_KEY, kind);
+      paintAuditTabs();
+      paintAuditList();
+    });
+    nav.appendChild(b);
+  }
+  const c = $("#audit-count");
+  c.hidden = false;
+  c.textContent = open;
+}
+
+function paintAuditList() {
+  $("#audit-blurb").textContent = AUDIT_KINDS[auditKind].blurb;
+  const ol = $("#audit-list");
+  ol.replaceChildren(...audit[auditKind].map((r, i) => auditRow(auditKind, r, i)));
+  ol.scrollTop = 0;
+  ol.classList.toggle("anim", !reduced);
+}
+
+// 從體檢點一列過來時，滑鼠停在原地、底下剛好長出一張牌，會蓋掉要看的那對。滑鼠真的動了才恢復。
+let hoverHeld = false;
+function holdHover() {
+  hoverHeld = true;
+  const release = (e) => {
+    if (!e.movementX && !e.movementY) return;
+    hoverHeld = false;
+    removeEventListener("pointermove", release);
+  };
+  addEventListener("pointermove", release);
+}
+
+/** 關掉體檢、攤開 a，再把 b 點亮（b 在四周的話）。 */
+function openPair(a, b) {
+  closeAudit();
+  holdHover();
+  if (!visible(a)) return;
+  if (a !== center) go(a);
+  const groups = current?.groups;
+  if (!groups) return;
+  for (const [key, list] of Object.entries(groups)) {
+    const n = list.find((x) => x.tag === b);
+    if (n) {
+      showDetail({ ...n, key });
+      nodesEl.querySelector(`.node[data-tag="${CSS.escape(b)}"]`)?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+  }
+}
+
+function openAudit() {
+  const box = $("#audit");
+  clearTimeout(auditCloseTimer);
+  box.hidden = false;
+  box.classList.remove("closing");
+  $("#audit-open").setAttribute("aria-expanded", "true");
+  if (!audit) {
+    $("#audit-blurb").textContent = "體檢中…";
+    $("#audit-list").replaceChildren();
+    // 先把框畫出來，下一輪再算（整份要幾百毫秒）
+    setTimeout(() => {
+      audit = auditRules({ lex, links: data._links, visible, mutexSiblings, zhOf });
+      paintAuditTabs();
+      paintAuditList();
+    }, 30);
+  } else {
+    paintAuditTabs();
+    paintAuditList();
+  }
+  $("#audit-close").focus({ preventScroll: true });
+}
+
+function closeAudit() {
+  const box = $("#audit");
+  if (box.hidden) return;
+  $("#audit-open").setAttribute("aria-expanded", "false");
+  if (reduced) { box.hidden = true; return; }
+  box.classList.add("closing");
+  // 用計時器收尾：背景分頁不跑動畫，等 animationend 會卡住
+  auditCloseTimer = setTimeout(() => { box.hidden = true; box.classList.remove("closing"); }, 220);
+}
+
+function setupAudit() {
+  try { auditSeen = new Set(JSON.parse(storeGet(AUDIT_SEEN_KEY) || "[]")); } catch { auditSeen = new Set(); }
+  const tab = storeGet(AUDIT_TAB_KEY);
+  if (tab && AUDIT_KINDS[tab]) auditKind = tab;
+  $("#audit-open").addEventListener("click", () => ($("#audit").hidden || $("#audit").classList.contains("closing") ? openAudit() : closeAudit()));
+  $("#audit-close").addEventListener("click", closeAudit);
+  $("#audit-hide").addEventListener("change", (e) => $("#audit").classList.toggle("hide-seen", e.target.checked));
+  $("#audit-copy").addEventListener("click", async (e) => {
+    if (!audit) return;
+    const hide = $("#audit-hide").checked;
+    const rows = audit[auditKind].filter((r) => !hide || !auditSeen.has(auditKey(auditKind, r)));
+    const text = [`規則體檢・${AUDIT_KINDS[auditKind].label}（${rows.length} 條）`, AUDIT_KINDS[auditKind].blurb, "", ...rows.map((r) => "- " + auditLine(auditKind, r, zhOf))].join("\n");
+    const btn = e.currentTarget;
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = `已複製 ${rows.length} 條`;
+    } catch {
+      btn.textContent = "複製失敗";
+    }
+    setTimeout(() => (btn.textContent = "複製這一類"), 1600);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("#audit").hidden && document.activeElement !== $("#q")) closeAudit();
+  });
+}
+
 /** 網址沒指定牌：每次隨機一張。只挑 Danbooru 上至少 12 張相關牌的（不會一開場四周空空的）。 */
 function randomStart() {
   const pool = data._links.tags.filter((t, i) => visible(t) && (data._links.links[i]?.length || 0) >= 12 * 4);
@@ -761,6 +1014,7 @@ async function boot() {
   });
   $("#loading").remove();
   setupSearch();
+  setupAudit();
   // 重新整理＝回首頁，隨機換一張；貼網址、上一頁進來的才照網址上的牌
   const reload = performance.getEntriesByType("navigation")[0]?.type === "reload";
   const asked = reload ? "" : decodeURIComponent(location.hash.slice(1));

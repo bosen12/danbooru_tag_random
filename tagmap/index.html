@@ -19,6 +19,9 @@
           <p>一張牌在詞庫規則、引擎、Danbooru 上跟誰有關</p>
         </div>
       </a>
+      <button type="button" class="audit-open" id="audit-open" aria-expanded="false" aria-controls="audit" title="詞庫規則跟 Danbooru 對不上的地方">
+        <span class="audit-mark" aria-hidden="true">診</span>規則體檢<em id="audit-count" hidden></em>
+      </button>
       <div class="search">
         <input id="q" type="search" placeholder="找一張牌（中文或 tag，按 / 聚焦）" autocomplete="off" spellcheck="false" />
         <ul id="suggest" role="listbox" hidden></ul>
@@ -55,6 +58,25 @@
           <div><dt><b class="chip-demo">62%</b></dt><dd>這張的圖裡，也標了那張的比例</dd></div>
         </dl>
       </aside>
+
+      <section class="audit" id="audit" hidden aria-labelledby="audit-title">
+        <header class="audit-head">
+          <div>
+            <h2 id="audit-title">規則體檢</h2>
+            <p>詞庫規則跟 Danbooru 實際標法對不上的地方。這裡只列出來、不改規則；點一列就攤開那兩張的牌系。</p>
+          </div>
+          <div class="audit-tools">
+            <label class="audit-hide"><input type="checkbox" id="audit-hide" /> 藏起看過的</label>
+            <button type="button" id="audit-copy">複製這一類</button>
+            <button type="button" class="audit-x" id="audit-close" aria-label="關閉體檢（Esc）">×</button>
+          </div>
+        </header>
+        <nav class="audit-tabs" id="audit-tabs" aria-label="體檢分類"></nav>
+        <div class="audit-body">
+          <p class="audit-blurb" id="audit-blurb"></p>
+          <ol class="audit-list" id="audit-list"></ol>
+        </div>
+      </section>
     </main>
 
     <nav class="trail" id="trail" aria-label="走過的牌"></nav>

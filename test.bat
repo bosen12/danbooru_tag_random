@@ -90,6 +90,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+call node scripts\test_tagmap_audit.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == implies review ==
 call node scripts\test_implies_review.mjs
 if errorlevel 1 (
