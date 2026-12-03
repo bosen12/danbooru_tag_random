@@ -1911,6 +1911,21 @@ const ALBUM_FIXTURE = [
           hand6b.includes('write(key + ".box", box)') && hand6b.includes("b: Math.round(innerHeight - r.bottom)") &&
             index6b.includes('localStorage.getItem("mochi.hand.v1.box")') && fuseHtml6b.includes('localStorage.getItem("mochi.fuse.hand.v1.box")') &&
             fuseHtml6b.includes('const cards = JSON.parse(localStorage.getItem("mochi.hand.v1") || "[]");') && !index6b.includes("/10`") && !fuseHtml6b.includes("/10`"));
+        // 2026-12-04 開頁位移：腳本晚放進來的東西先留好位置，看得到的地方不再被往下推。
+        const locale6c = readFileSync(join(ROOT, "web6/locale.css"), "utf8").replace(/\r\n/g, "\n");
+        const styles6c = readFileSync(join(ROOT, "web6/styles.css"), "utf8").replace(/\r\n/g, "\n");
+        const fuseCss6c = readFileSync(join(ROOT, "web6/fuse.css"), "utf8").replace(/\r\n/g, "\n");
+        ok("手機頂欄：字標上下墊 2px（第一排一開始就是外觀、語言兩顆的 32px），兩顆晚放進來時整條頂欄不往下跳 4px",
+          locale6c.includes(".wordmark { order: 0; flex: none; padding-block: 2px; }"));
+        ok("手機頂欄：LoRA、底模、工作流三顆跟旁邊工具鈕一樣 34px（lora.css 給 36px，插進來頂欄長高 2px）",
+          /\.mast-tools :is\(#lora-pick-btn, #ckpt-pick-btn, #wf-pick-btn\) \{\n    min-width: 36px;\n    min-height: 34px;/.test(styles6c));
+        ok("疊印台卡池說明空的時候先留一行高（手機上一填字底下整頁跳 19px）；圖例等卡池畫好、有牌才出現（平板寬開頁先閃一下）",
+          fuseCss6c.includes('.plate-sub:empty::before {\n  content: "\\a0";') &&
+            fuseCss6c.includes('.plate:has(.registers:not([data-empty="false"])) .pool-legend {\n  display: none;'));
+        ok("平板寬字盒：讀詞庫時牌格撐到放好牌的高度（收著 192px、展開 60dvh）、花色籤先留一排，合成池不被往下推 130px",
+          styles6c.includes('html[data-booting] .library:not([data-collapsed="false"]) #lib-grid:empty {\n    min-height: calc(var(--space-2xl) * 4);') &&
+            styles6c.includes('html[data-booting] .library[data-collapsed="false"] #lib-grid:empty {\n    min-height: 60dvh;') &&
+            styles6c.includes("html[data-booting] #suit-tabs:empty {\n    min-height: 44px;"));
       }
       {
         const book6q = readFileSync(join(ROOT, "web6/book.js"), "utf8");
