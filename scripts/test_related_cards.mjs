@@ -398,6 +398,8 @@ ok("帶入時不擠掉池子裡的牌", appJs.includes("if ([...sim].some((t) =>
 ok("成品標「補相關」", appJs.includes('related: "補相關"'));
 ok("相關值：滑過整張小牌就淡入（手機一直顯示）", relatedJs.includes('class: "related-val"') && /\.related-slot:hover \.related-val/.test(css) && /@media \(hover: none\)[\s\S]*?\.related-val/.test(css));
 ok("小面板：位置打開時算一次、高度平順變、讀取中有佔位、淡入淡出", fillJs.includes("box.style.bottom") && fillJs.includes("const resize = (from)") && fillJs.includes("rf-chip-ghost") && fillJs.includes("dropAnimated(o.box)"));
+// 2026-12-03：打開時先等清單（最多 FILL_WAIT）再上畫面；讀取中不另外寫一行字，上畫面之前不演高度。以前開了先長高、讀完又縮回去。
+ok("小面板：先等清單再出現、讀取中沒有多一行字、上畫面前不演高度", /FILL_WAIT = \d+/.test(fillJs) && fillJs.includes("Promise.race([first") && !fillJs.includes('t("讀取中…")') && fillJs.includes("if (shown) resize(from)"));
 ok("看過的牌有上限", relatedJs.includes("export const TRAIL_MAX") && appJs.includes("trailTo(next, nextTrail)") && bookJs.includes("trailTo(next, nextTrail)"));
 // 2026-11-28：牌飛進詳情收成 motion.js 的 detailFlight（字盒、卡冊共用；先量來源、換完內容再飛）。
 const motionJs = read("web6/motion.js");
