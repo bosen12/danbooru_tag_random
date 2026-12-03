@@ -172,6 +172,49 @@ class EngineAPITest(unittest.IsolatedAsyncioTestCase):
         async with self.client.post(path, json=data) as response:
             self.assertEqual(response.status, 200)
 
+    async def test_upload_image_for_hires(self):
+        # 墨池的 Hires：原圖 POST /upload/image（multipart，subfolder＋overwrite），LoadImage 照回傳的名字讀
+        from aiohttp import FormData
+
+        def form(name, data, overwrite="true"):
+            f = FormData()
+            f.add_field("subfolder", "danbooru_hires")
+            f.add_field("overwrite", overwrite)
+            f.add_field("image", data, filename=name, content_type="image/png")
+            return f
+
+        big = b"PNGDATA" + b"0" * (3 * 1024 * 1024)  # 超過 aiohttp 預設的 1 MB 上限
+        async with self.client.post("/upload/image", data=form("hires_abc.png", big)) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(await response.json(), {"name": "hires_abc.png", "subfolder": "danbooru_hires", "type": "input"})
+        saved = self.backend.output_dirs["input"] / "danbooru_hires" / "hires_abc.png"
+        self.assertEqual(saved.read_bytes(), big)
+        async with self.client.post("/upload/image", data=form("hires_abc.png", b"new", overwrite="false")) as response:
+            self.assertEqual((await response.json())["name"], "hires_abc (1).png")
+        async with self.client.post("/upload/image", data=form("../evil.png", b"x")) as response:
+            name = (await response.json())["name"]
+            self.assertNotIn("/", name)
+            self.assertNotIn("\\", name)
+        self.assertFalse((self.backend.output_dirs["input"] / "evil.png").exists())
+        bad = FormData()
+        bad.add_field("subfolder", "../../outside")
+        bad.add_field("image", b"x", filename="x.png", content_type="image/png")
+        async with self.client.post("/upload/image", data=bad) as response:
+            self.assertEqual(response.status, 400)
+
+    async def test_load_image_subfolder_passes_validation(self):
+        # LoadImage 的清單只列 input 最上層；子資料夾的上傳檔照 ComfyUI 不比清單（執行時找不到才報錯）
+        info = self.backend.object_info()
+        info["LoadImage"] = {"input": {"required": {"image": [["top.png"], {"image_upload": True}]}}, "output": ["IMAGE", "MASK"], "output_node": False}
+        self.backend.object_info = lambda: info
+        graph = {
+            "1": {"class_type": "LoadImage", "inputs": {"image": "danbooru_hires/hires_abc.png"}},
+            "2": {"class_type": "SaveImage", "inputs": {"images": ["1", 0], "filename_prefix": "x"}},
+        }
+        self.backend.release.set()
+        status, body = await self.submit(graph)
+        self.assertEqual(status, 200, body)
+
     async def test_discovery_and_cors(self):
         stats = await self.json_get("/system_stats")
         self.assertEqual(stats["system"]["comfyui_version"], "0.45.2")

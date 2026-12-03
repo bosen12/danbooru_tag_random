@@ -1920,7 +1920,7 @@ const ALBUM_FIXTURE = [
         ok("連線：主機回來（伺服器重開，瀏覽器不會發 online）燈號替它發一次 online；作品冊重讀（讀不到的那一頁換掉）、卡冊次數馬上補；連不到的是主機時燈號寫「主機」不寫 Comfy",
           ping6r.includes('const back = prev === "net";') && ping6r.includes('if (back) dispatchEvent(new Event("online"));') &&
             // 實驗功能「內建生圖引擎」正在用時寫「內建」（關著時 linkEngine() 是 null，照舊寫 Comfy）
-            ping6r.includes('p.querySelector(".ping-name").textContent = st === "net" ? "主機" : viaEngine ? "內建" : "Comfy";') &&
+            ping6r.includes('p.querySelector(".ping-name").textContent = st === "net" ? "主機" : viaEngine || starting ? "內建" : "Comfy";') &&
             ping6r.includes("const viaEngine = st === \"ok\" && !!eng?.active;") &&
             album6r.includes('addEventListener("online", () => {') && album6r.includes("async function refreshAlbum()") && album6r.includes("(failedBefore && !loadFailed && !before)") &&
             book6q.includes('addEventListener("online", tick);') && /^主機\|Server\r?$/m.test(readFileSync(join(ROOT, "web6/locales/en.js"), "utf8")));

@@ -29,6 +29,7 @@ zipu/art/manifest.json
 # Launcher: "never ask again" for installing pose reference
 .no-pose-fetch
 .no-engine-fetch
+.no-civitai-fetch
 .no-face-fetch
 .no-character-bake
 .no-lora-manager-fetch
