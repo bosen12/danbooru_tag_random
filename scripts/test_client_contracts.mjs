@@ -1895,7 +1895,23 @@ const ALBUM_FIXTURE = [
     {
       const cards6b = readFileSync(join(ROOT, "web6/cards.js"), "utf8");
       ok("整塊重畫的牌（卡池、影子、合成池）圖立刻載、同步解碼：重畫後第一格畫面不會整排空白", cards6b.includes("export function eagerArt(node)") && fuse6.includes("const node = eagerArt(cardNode(card, assets, { src: bed.carried[tag]") && fuse6.includes("const node = eagerArt(cardNode(card, assets, {}));") && app6.includes("const node = eagerArt(cardNode(card, assets, { flag: blocked"));
-      ok("晚到的圖淡進來（快取裡的直接出現，不先藏起來等 load）", cards6b.includes("if (!i._quiet && i.isConnected && performance.now() - born > 60 && !reducedMotion())"));
+      // 2026-12-03：只顯影被 card.css 的 art-hold 藏起來的圖；60～220ms 到的還沒藏，重演顯影會先閃一格整張圖。
+      ok("晚到的圖淡進來（快取裡的直接出現，不先藏起來等 load；只顯影真的被藏起來的）",
+        cards6b.includes("const develop = !i._quiet && i.isConnected && performance.now() - born > 60 && !reducedMotion() && held();") &&
+          cards6b.includes('a.animationName === "art-hold"') && cards6b.includes("hold.currentTime >= DUR.short"));
+      {
+        // 2026-12-03 開頁閃動：卡冊書架先照上次的樣子畫（不先畫「0 組」）；托盤佔位框照托盤上次真正的大小、位置畫。
+        const shelf6 = readFileSync(join(ROOT, "web6/book-groups.js"), "utf8");
+        const hand6b = readFileSync(join(ROOT, "web6/hand.js"), "utf8");
+        const index6b = readFileSync(join(ROOT, "web6/index.html"), "utf8");
+        const fuseHtml6b = readFileSync(join(ROOT, "web6/fuse.html"), "utf8");
+        ok("卡冊書架：清單還沒回來先照上次的樣子畫，第一次開才等清單（不先畫一個「0 組」）",
+          shelf6.includes("const all = loaded ? groups() : shelfSnap() || [];") && shelf6.includes("if (cachedGroups() !== null || shelfSnap()) renderShelf();"));
+        ok("托盤佔位框：照托盤上次的寬、高、離底距離畫；疊印台讀共用的牌清單",
+          hand6b.includes('write(key + ".box", box)') && hand6b.includes("b: Math.round(innerHeight - r.bottom)") &&
+            index6b.includes('localStorage.getItem("mochi.hand.v1.box")') && fuseHtml6b.includes('localStorage.getItem("mochi.fuse.hand.v1.box")') &&
+            fuseHtml6b.includes('const cards = JSON.parse(localStorage.getItem("mochi.hand.v1") || "[]");') && !index6b.includes("/10`") && !fuseHtml6b.includes("/10`"));
+      }
       {
         const book6q = readFileSync(join(ROOT, "web6/book.js"), "utf8");
         const bookCss6q = readFileSync(join(ROOT, "web6/book.css"), "utf8");
