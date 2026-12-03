@@ -25,6 +25,8 @@ import { groupChips } from "./cards.js";
 
 // 書架的段落：四段之外多一段角色（2026-12-03 角色群組；偏好角色在愛心那邊管，不在這裡）。
 const BOOK_SECTIONS = [...GROUP_SECTIONS, CHARACTER_SECTION];
+// 角色數「個」，牌數「張」
+const unitOf = (g) => (g.section === CHARACTER_SECTION ? "個" : "張");
 
 // 跟 card_groups.py 一樣：實際上不限（整類的牌全放進一組也放得下），以前是 120。
 const MAX_TAGS = 5000;
@@ -161,7 +163,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       },
       stack(g),
       el("span", { class: "bs-name", dataset: { noI18n: "" } }, g.name),
-      el("span", { class: "bs-count" }, `${g.tags.length} 張`)
+      el("span", { class: "bs-count" }, `${g.tags.length} ${unitOf(g)}`)
     );
   }
 
@@ -178,7 +180,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       const title = tileTitle(g);
       if (t.title !== title && t.title !== tr(title)) t.title = title;
       const count = t.querySelector(".bs-count");
-      const n = `${g.tags.length} 張`;
+      const n = `${g.tags.length} ${unitOf(g)}`;
       // 英文版畫面上是翻過的字：比對要過 t()，不然每次都重寫一次。
       if (count && count.textContent !== tr(n)) count.textContent = n;
       const leaves = leavesOf(g);
@@ -310,7 +312,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       return;
     }
     float.hidden = !editing;
-    const floatText = `完成 · ${g.tags.length} 張`;
+    const floatText = `完成 · ${g.tags.length} ${unitOf(g)}`;
     if (float.textContent !== tr(floatText)) float.textContent = floatText;
     document.documentElement.dataset.bookGroup = editing ? "edit" : "view";
     const name = el("input", {
@@ -384,7 +386,8 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       const zh = it.mutex ? data?.groupZh?.[it.group] || data?.groupZh?.[it.sub] : data?.groupZh?.[it.sub] || data?.groupZh?.[it.group];
       if (zh && !slots.includes(zh)) slots.push(zh);
     }
-    const slotNote = slots.length
+    // 角色沒有「格子」：抽角色是照人物的性別從勾的組裡挑，不寫「管的格子…其他照常抽」
+    const slotNote = slots.length && g.section !== CHARACTER_SECTION
       ? el("p", { class: "bsh-hint bsh-slots" }, el("span", {}, "管的格子："), ...slots.flatMap((z, i) => [i ? (english ? ", " : "、") : null, el("b", {}, z)]), el("span", {}, "（其他照常抽）"))
       : null;
     // 這一段所有的小分類（跟卡冊的小分類籤同一套），一格一顆：這組有放牌的亮著、寫張數，點了只看那一格；

@@ -2634,6 +2634,10 @@ function renderRules() {
   const charaSub = el("span", { class: "chara-sub" });
   const paintCharaSub = () => (charaSub.dataset.off = settings.drawCharacter ? "false" : "true");
   const chara = switchBox("抽角色", settings.drawCharacter, (v) => (setSettings({ drawCharacter: v }), paintCharaSub()), "只替「人物」選中的性別抽角色，一張最多三個；手動釘的角色照留");
+  syncDrawCharacter = () => {
+    chara.querySelector("input").checked = !!settings.drawCharacter;
+    paintCharaSub();
+  };
   const charaOn = () => {
     if (chara.querySelector("input").checked) return;
     chara.querySelector("input").checked = true;
@@ -2797,12 +2801,16 @@ function groupSkeletonKeys(section) {
 }
 
 let groupPicksApi = null;
+// 規則區畫好時接上：角色群組勾選時把「抽角色」開關一起打開（renderRules 裡設定）
+let syncDrawCharacter = null;
 function groupPicks() {
   return (groupPicksApi ||= mountGroupPicks({
     settings: () => settings,
     setSettings: (patch) => {
       setSettings(patch);
       skelPicker?.repaint();
+      // 勾角色群組時一起打開「抽角色」：規則上的開關和底下變淡的條件跟著換（不重畫整個規則區，面板還開著）
+      if (patch.drawCharacter) syncDrawCharacter?.();
     },
     cardOf: (t) => lib.byTag.get(t),
     poolTags: () => [...pool].filter((t) => !isCustomTag(t)),

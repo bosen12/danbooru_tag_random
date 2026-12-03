@@ -234,8 +234,9 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     function row(g, on, i, fresh) {
       const names = g.tags.map((t) => english ? t.replaceAll("_", " ") : cardOf(t)?.zh || t);
       if (g.fav && !g.tags.length) names.length = 0;
-      const missing = g.tags.filter(t => !cardOf(t));
-      const out = g.tags.filter((t) => cardOf(t) && blocked(t));
+      // 偏好角色不存檔，也不會「移除」：字盒沒載入的（分級收起來的角色）算進這份設定下抽不到的
+      const missing = g.fav ? [] : g.tags.filter(t => !cardOf(t));
+      const out = g.tags.filter((t) => (g.fav && !cardOf(t)) || (cardOf(t) && blocked(t)));
       const box = el("input", { type: "checkbox", class: "gp-check", checked: on || null });
       const r = el(
         "label",

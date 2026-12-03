@@ -572,6 +572,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+call node scripts\test_character_groups.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 call node scripts\test_wall_trim.mjs
 if errorlevel 1 (
   pause
