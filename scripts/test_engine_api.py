@@ -59,6 +59,9 @@ class FakeBackend:
     def interrupt(self):
         self.interrupt_called.set()
 
+    def free(self, reset_cache):
+        self.freed = getattr(self, "freed", []) + [reset_cache]
+
     def object_info(self):
         return {
             "CheckpointLoaderSimple": {
@@ -171,6 +174,20 @@ class EngineAPITest(unittest.IsolatedAsyncioTestCase):
     async def post_control(self, path, data):
         async with self.client.post(path, json=data) as response:
             self.assertEqual(response.status, 200)
+
+    async def test_free_unloads_like_comfyui(self):
+        # 墨池的「卸載顯存」：POST /free（unload_models／free_memory），跟 ComfyUI 一樣回 200、背景卸
+        async with self.client.post("/free", json={"unload_models": True, "free_memory": True}) as response:
+            self.assertEqual(response.status, 200)
+        for _ in range(50):
+            if getattr(self.backend, "freed", None):
+                break
+            await asyncio.sleep(0.02)
+        self.assertEqual(self.backend.freed, [True])
+        async with self.client.post("/free", json={}) as response:
+            self.assertEqual(response.status, 200)
+        await asyncio.sleep(0.1)
+        self.assertEqual(self.backend.freed, [True], "沒要求卸載就不卸")
 
     async def test_upload_image_for_hires(self):
         # 墨池的 Hires：原圖 POST /upload/image（multipart，subfolder＋overwrite），LoadImage 照回傳的名字讀
