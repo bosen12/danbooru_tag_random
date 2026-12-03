@@ -340,8 +340,15 @@ async function boot() {
       // 墨池的那一段勾上這組：原本勾的照留、抽法照舊，寫進墨池的設定再換過去（墨池開的時候照存檔讀）。
       const s = S.loadSettings() || {};
       const cur = s.groups?.[g.section] || {};
-      const ids = [...new Set([...(Array.isArray(cur.ids) ? cur.ids : []), g.id])];
-      S.saveSettings({ ...s, groups: { ...(s.groups || {}), [g.section]: { ids, mode: cur.mode === "mix" ? "mix" : "whole" } } });
+      // 角色：舊設定開著「只抽偏好角色」＝偏好角色本來就勾著，加這組時照留；「抽角色」關著就一起打開（跟墨池規則一樣）
+      const chara = g.section === "character";
+      const had = Array.isArray(cur.ids) && cur.ids.length ? cur.ids : chara && s.characterFavOnly ? ["fav-chars"] : [];
+      const ids = [...new Set([...had, g.id])];
+      S.saveSettings({
+        ...s,
+        groups: { ...(s.groups || {}), [g.section]: { ids, mode: cur.mode === "mix" ? "mix" : "whole" } },
+        ...(chara ? { characterFavOnly: false, drawCharacter: true } : {}),
+      });
       location.href = "./";
     },
     visible: (c) => visibleCard(c) && genderOk(c),

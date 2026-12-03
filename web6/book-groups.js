@@ -17,11 +17,14 @@
  */
 import { el, toast, friendlyError } from "./ui.js";
 import { reducedMotion, DUR, CURVE, css, swapIn, enter, seat, refuse, heightChange, ghostOut } from "./motion.js";
-import { loadGroups, cachedGroups, onGroupsChange, saveGroup, deleteGroup, GROUP_SECTIONS } from "./card-groups.js";
+import { loadGroups, cachedGroups, onGroupsChange, saveGroup, deleteGroup, GROUP_SECTIONS, CHARACTER_SECTION } from "./card-groups.js";
 import { SECTION_ZH, SECTION_SUIT } from "./group-picks.js";
 import { t as tr, english } from "./i18n.js";
 import { groupSlotKey } from "./engine.js";
 import { groupChips } from "./cards.js";
+
+// 書架的段落：四段之外多一段角色（2026-12-03 角色群組；偏好角色在愛心那邊管，不在這裡）。
+const BOOK_SECTIONS = [...GROUP_SECTIONS, CHARACTER_SECTION];
 
 // 跟 card_groups.py 一樣：實際上不限（整類的牌全放進一組也放得下），以前是 120。
 const MAX_TAGS = 5000;
@@ -76,7 +79,8 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   // 回應只更新底稿，尚未完成的操作疊在上面，舊回應不會抹掉新蓋的章。
   const groups = () => (cachedGroups() || []).map(g => pending.filter(p => p.id === g.id).reduce((cur, p) => p.change(cur), g));
   const active = () => (activeId && groups().find((g) => g.id === activeId)) || null;
-  const sectionOf = (card) => card?.item?.section;
+  // 角色牌在詞庫裡是 subject 段、group character：書架上自成一段
+  const sectionOf = (card) => (card?.item?.group === "character" ? CHARACTER_SECTION : card?.item?.section);
   const zhOf = (t) => lib.byTag.get(t)?.zh || t;
   const errorText = err => {
     const names = (err.bad || []).slice(0, 3).map(t => english ? t.replaceAll("_", " ") : zhOf(t)).join(english ? ", " : "、");
@@ -223,7 +227,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       return;
     }
     delete shelf.dataset.emptyLine;
-    const lanes = GROUP_SECTIONS.map((section) => {
+    const lanes = BOOK_SECTIONS.map((section) => {
       const mine = all.filter((g) => g.section === section);
       return el(
         "div",
@@ -243,7 +247,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     });
     const intro = all.length
       ? null
-      : el("p", { class: "bs-intro" }, "卡片群組：長相、服裝、姿勢、場景各自可以建好幾組牌，墨池抽牌時選要從哪幾組抽。按「＋」建一組，再點牌加進去。");
+      : el("p", { class: "bs-intro" }, "卡片群組：長相、服裝、姿勢、場景、角色各自可以建好幾組牌，墨池抽牌時選要從哪幾組抽。按「＋」建一組，再點牌加進去。");
     const fold = el(
       "button",
       {
@@ -330,7 +334,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
         name.blur();
       }
     });
-    const count = el("span", { class: "bsh-count" }, `${SECTION_ZH[g.section]} · ${g.tags.length} 張`);
+    const count = el("span", { class: "bsh-count" }, `${SECTION_ZH[g.section]} · ${g.tags.length} ${g.section === CHARACTER_SECTION ? "個" : "張"}`);
     const edit = el(
       "button",
       { class: editing ? "btn btn-primary bsh-edit" : "btn bsh-edit", type: "button", onclick: () => setEditing(!editing) },
@@ -447,6 +451,8 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
 
   /** 標頭裡的小分類籤：這一段所有的小分類，這組有的亮、沒有的劃掉。 */
   function subChips(g) {
+    // 角色只有一個小分類（角色）：籤只會有一顆，不畫
+    if (g.section === CHARACTER_SECTION) return null;
     const all = lib.cards.filter((c) => c.item?.section === g.section && !c.custom && visible(c));
     const runs = groupChips(all);
     const inGroup = new Map();
@@ -660,7 +666,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   /** 牌的詳情裡的「群組」那一列。 */
   function detailRow(card) {
     const section = sectionOf(card);
-    if (!GROUP_SECTIONS.includes(section) || card.banned || card.custom) return null;
+    if (!BOOK_SECTIONS.includes(section) || card.banned || card.custom) return null;
     const box = el("div", { class: "bs-detail", dataset: { suit: SECTION_SUIT[section] } });
     const paint = () => {
       const mine = groups().filter((g) => g.section === section);
@@ -740,7 +746,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     if (byId) await pick(byId.id);
     else changed({ grid: false });
     shelf?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
-    const lane = GROUP_SECTIONS.includes(v) ? shelf?.querySelector(`.bs-lane[data-suit="${SECTION_SUIT[v]}"]`) : null;
+    const lane = BOOK_SECTIONS.includes(v) ? shelf?.querySelector(`.bs-lane[data-suit="${SECTION_SUIT[v]}"]`) : null;
     if (lane && !reducedMotion()) lane.animate([{ backgroundColor: "color-mix(in oklch, var(--gp-suit) 22%, transparent)" }, { backgroundColor: "transparent" }], { duration: DUR.breath, easing: css(CURVE.out) });
     return true;
   }
