@@ -124,5 +124,31 @@ ok("偏好卡牌：別台剛加的（order 裡沒有）留著、在最前面", _
 ok("偏好卡牌：拿掉一張", card_decks.save_fav_hand({"remove": ["solo"]})["tags"] == ["red hair", "cat ears", "1girl"])
 ok("偏好卡牌：跟偏好角色各存各的", "red hair" not in card_decks.load_fav_chars()["tags"])
 
+# 偏好卡牌的群組（2026-12-04）：托盤上方的膠囊；改動照順序套、送兩次一樣、別台刪掉的不救活。
+ok("群組：沒指定時放在偏好卡牌旁邊（測試、沙箱跟著隔離）", card_decks._fav_groups_path() == tmp / "fav_groups.json")
+ok("群組：沒存過是空的", card_decks.load_fav_groups()["groups"] == [])
+_create = {"op": "create", "id": "g-summer", "name": "  夏天  ", "color": "jade"}
+_g = card_decks.save_fav_groups({"ops": [_create, {"op": "add", "id": "g-summer", "tags": ["solo", "cat ears", "solo"]}]})["groups"]
+ok("群組：建一組、加牌（名字收空白、牌去重）", _g == [{"id": "g-summer", "name": "夏天", "color": "jade", "tags": ["solo", "cat ears"]}])
+_g = card_decks.save_fav_groups({"ops": [_create, {"op": "add", "id": "g-summer", "tags": ["solo"]}]})["groups"]
+ok("群組：同一批改動送兩次結果一樣（斷線重送）", _g == [{"id": "g-summer", "name": "夏天", "color": "jade", "tags": ["solo", "cat ears"]}])
+_g = card_decks.save_fav_groups({"ops": [{"op": "create", "id": "g-school", "name": "制服", "color": "nope", "tags": ["solo"]}]})["groups"]
+ok("群組：一張牌可以在好幾組；不認得的顏色換成預設", _g[1] == {"id": "g-school", "name": "制服", "color": "ink", "tags": ["solo"]} and "solo" in _g[0]["tags"])
+ok("群組：排順序；順序裡沒有的（別台剛建的）留在最後", [g["id"] for g in card_decks.save_fav_groups({"ops": [{"op": "order", "ids": ["g-school"]}]})["groups"]] == ["g-school", "g-summer"])
+_g = card_decks.save_fav_groups({"ops": [{"op": "drop", "tags": ["solo"]}]})["groups"]
+ok("群組：牌從托盤拿掉，所有群組都拿掉", all("solo" not in g["tags"] for g in _g))
+_gone = card_decks.load_fav_groups()["groups"][1]
+card_decks.save_fav_groups({"ops": [{"op": "delete", "id": "g-summer"}]})
+_g = card_decks.save_fav_groups({"ops": [{"op": "rename", "id": "g-summer", "name": "救活"}, {"op": "add", "id": "g-summer", "tags": ["1girl"]}]})["groups"]
+ok("群組：別台刪掉的，晚到的改名、加牌不會把它救活", [g["id"] for g in _g] == ["g-school"])
+_g = card_decks.save_fav_groups({"ops": [{"op": "restore", "group": _gone, "at": 0}]})["groups"]
+ok("群組：復原照原本的 id 放回指定位置", [g["id"] for g in _g] == ["g-summer", "g-school"] and _g[0]["tags"] == _gone["tags"])
+raises("群組：不認得的改動整批不存", lambda: card_decks.save_fav_groups({"ops": [{"op": "rename", "id": "g-school", "name": "改了"}, {"op": "explode"}]}))
+ok("群組：整批不存（前面那個改名也沒存）", card_decks.load_fav_groups()["groups"][1]["name"] == "制服")
+raises("群組：沒有名字不收", lambda: card_decks.save_fav_groups({"ops": [{"op": "create", "id": "g-blank", "name": "   "}]}))
+raises("群組：id 不對不收", lambda: card_decks.save_fav_groups({"ops": [{"op": "create", "id": "../x", "name": "x"}]}))
+ok("群組：名字最多 24 字", len(card_decks.save_fav_groups({"ops": [{"op": "rename", "id": "g-school", "name": "長" * 50}]})["groups"][1]["name"]) == 24)
+ok("群組：跟偏好卡牌各存各的", card_decks.load_fav_hand()["tags"] == ["red hair", "cat ears", "1girl"])
+
 print("all ok" if not failed else f"{failed} failed")
 sys.exit(1 if failed else 0)

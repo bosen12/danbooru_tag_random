@@ -1762,7 +1762,7 @@ const ALBUM_FIXTURE = [
     ok("偏好卡牌：共用 hand.js，不限張數；所有房間、所有裝置同一份（hand-store.js，存在伺服器），疊印台以前那份併進來", hand6.includes("export function createHand(") && hand6.includes("max = Infinity") && app6.includes("store: handStore,") && fuse6.includes("store: handStore,") && fuse6.includes('mergeLegacyHand("mochi.fuse.hand.v1");') && readFileSync(join(ROOT, "web6/book.js"), "utf8").includes('const HAND_KEY = "mochi.hand.v1";'));
     ok("偏好卡牌多到疊也看不清：平平一排、左右捲（滾輪也捲），新加的捲到看得到", hand6.includes("const scrolls = (n, w, room) =>") && hand6.includes("body.scrollLeft += e.deltaY;") && hand6.includes("else reveal0(tag);") && css6.includes('.fav-hand[data-scroll="true"] .fav-body {'));
     ok("偏好卡牌鈕：墨池在只抽牌左邊、疊印台在撤回左邊", fuseHtml6.indexOf('id="hand-btn"') >= 0 && fuseHtml6.indexOf('id="hand-btn"') < fuseHtml6.indexOf('id="undo"') && app6.indexOf("hand-btn") < app6.indexOf('"只抽牌"'));
-    ok("已經在卡池的不擺在托盤上；從卡池拿下來飛回托盤、不回字盒", hand6.includes("tags.filter((t) => !inPool(t))") && fuse6.includes("(hand?.has(tag) && hand.nodeOf(tag)) || caseCard(tag)") && app6.includes("const homeNow = () => (hand?.has(tag) && hand.nodeOf(tag)) || libCardNode(tag);"));
+    ok("已經在卡池的不擺在托盤上；從卡池拿下來飛回托盤、不回字盒", hand6.includes("tags.filter((t) => !inPool(t) && groups.shows(t))") && fuse6.includes("(hand?.has(tag) && hand.nodeOf(tag)) || caseCard(tag)") && app6.includes("const homeNow = () => (hand?.has(tag) && hand.nodeOf(tag)) || libCardNode(tag);"));
     ok("挑牌模式：字盒點一下加、再點一下拿掉；托盤可以拖進拖出", fuse6.includes("if (hand?.editing) hand.toggle(card.tag") && app6.includes("if (hand?.editing) return void hand.toggle(card.tag") && fuse6.includes('{ id: "hand", el: hand?.el') && app6.includes('{ id: "hand", el: hand?.el'));
     ok("托盤的牌跟墨池字盒同一張：墨池量、存起來，兩個房間都用同一個大小（開頁就用存著的，不跳），圖立刻載", hand6.includes("n?.offsetWidth") && hand6.includes('img.loading = "eager"') && !fuse6.includes('sample: () => $("case-grid")') && app6.includes('sample: () => $("lib-grid")?.querySelector(".card")') && hand6.includes('const SIZE_KEY = "mochi.fav.size";') && hand6.includes("write(SIZE_KEY, { w: size.w, fs: size.fs });") && !/\n\.fav-card \{[^}]*box-shadow/.test(css6));
     {
@@ -1786,7 +1786,7 @@ const ALBUM_FIXTURE = [
     // 左下的「卡池」跟膠囊會撞，一律讓。托盤打開（佔滿底邊）時兩個都讓。
     ok("窄螢幕角落的「卡池」標籤一律讓到托盤上面、廢字簍在托盤打開時讓；寬螢幕托盤兩旁留位置；提示浮在托盤上面", css6.includes('.pool-pill,\n  body[data-fav-hand-open="true"] .trash {\n    translate: 0 calc(-1 * var(--fav-h, 0px));') && css6.includes("width: min(calc(100vw - 200px)") && hand6.includes("vw >= 1100 ? 200 : 20") && css6.includes("body .toast {\n  bottom: calc(var(--fav-h, 0px)") && hand6.includes("Math.ceil(innerHeight - r.top) + 12"));
     ok("疊印台字盒：在池又在手牌的牌，「手」排在「在池」下面", css6.includes('.case-grid .card[data-state="pinned"][data-in-hand="true"]::before {\n  top: 22px;'));
-    ok("從托盤拿掉一張：提示帶「復原」，放回原位（挑牌模式不問）", hand6.includes("if (!quiet && !editing) onRemoved(tag, () => restore(tag, was));") && hand6.includes("function restore(tag, at)") && fuse6.includes('onRemoved: (t, undo) => toast(') && app6.includes('onRemoved: (t, undo) => toast('));
+    ok("從托盤拿掉一張：提示帶「復原」，放回原位（挑牌模式不問）", hand6.includes("if (!quiet && !editing)") && hand6.includes("for (const id of had) groups.add(id, tag);") && hand6.includes("restore(tag, was);") && hand6.includes("function restore(tag, at)") && fuse6.includes('onRemoved: (t, undo) => toast(') && app6.includes('onRemoved: (t, undo) => toast('));
     ok("墨池：合成池捲出畫面時，牌往合成池的方向收進去＋「看合成池」，不飛出螢幕", app6.includes("function tuckAway(tag, from, dir)") && app6.includes("return from ? tuckAway(tag, from, to.top < 0 ? -1 : 1) : undefined;") && app6.includes('label: "看合成池"'));
     {
       const cards6 = readFileSync(join(ROOT, "web6/cards.js"), "utf8");
@@ -1935,6 +1935,26 @@ const ALBUM_FIXTURE = [
             decks6c.includes("initialLoad = (first || loadDecks({ strict: true })).then("));
         ok("新裝置第一次開：伺服器的偏好卡牌晚到、自己沒開關過托盤，就跟下次開頁一樣打開（不再第一次收著、第二次才開）",
           hand6c.includes("if (wasEmpty && tags.length && !open && startOpen == null && read(openKey, null) === null) return setOpen(true);"));
+        // 2026-12-04：偏好卡牌的群組（托盤上方的膠囊）。
+        const fg6 = readFileSync(join(ROOT, "web6/fav-groups.js"), "utf8");
+        const hg6 = readFileSync(join(ROOT, "web6/hand-groups.js"), "utf8");
+        const decksPy = readFileSync(join(ROOT, "card_decks.py"), "utf8");
+        const app6g = readFileSync(join(ROOT, "web6/app.js"), "utf8");
+        const fuse6g = readFileSync(join(ROOT, "web6/fuse.js"), "utf8");
+        const book6g = readFileSync(join(ROOT, "web6/book.js"), "utf8");
+        ok("偏好卡牌群組：伺服器共用一份、改動排隊送（跟伺服器同一套 applyOp）、沒指定時放在偏好卡牌旁邊（測試、沙箱跟著隔離）",
+          fg6.includes('const URL_ = "/api/fav-groups";') && fg6.includes("export function applyOp(groups, op)") && fg6.includes("queue = queue.slice(sent.length);") &&
+            decksPy.includes('os.environ.get("CARD_FAV_GROUPS_PATH") or FAV_HAND_PATH.parent / "fav_groups.json"') && decksPy.includes("def _apply_fav_group_op(groups: list[dict], op) -> list[dict]:"));
+        ok("偏好卡牌群組：托盤照選的群組擺、照花色分段（拖曳的空格夾在自己那段）、拿掉牌從群組拿掉、只選一組時加的牌進那一組",
+          hand6c.includes("const bySuit = (list) =>") && hand6c.includes("clampSuit(gapIndex(x, skip), tag, skip)") &&
+            hand6c.includes("const had = groups.drop([tag]);") && hand6c.includes("if (sel.length === 1 && real.length === 1) groups.add(real[0], tag);"));
+        ok("偏好卡牌群組：膠囊可複選、全部清掉選擇、未分組；右鍵／長按選單；拖到膠囊上放進去（影子收進膠囊）",
+          hg6.includes("if (!gid) return store.select([]);") && hg6.includes('gid === UNGROUPED ? "未分組"') && hg6.includes('sink: "pocket"') &&
+            readFileSync(join(ROOT, "web6/drag.js"), "utf8").includes('const pocket = zone.sink === "pocket";') &&
+            [app6g, fuse6g].every((s) => s.includes("...(hand?.groupZones() || []),") && s.includes('if (zone.startsWith("favgroup:")) return hand.dropToGroup(zone.slice(9), p.tag);') && s.includes('if (p.from === "hand" && hand?.menuAt(p.tag, node)) return;')) &&
+            book6g.includes("holdMenu: true,"));
+        ok("偏好卡牌群組：托盤至少擺得下標頭（選了群組只剩一兩張時膠囊不被擠扁）",
+          hand6c.includes("Math.max(Math.max(m, 1) * (w + GAP) - GAP + 40, 360, headW)") && hand6c.includes("function measureHead(sig)"));
       }
       {
         const book6q = readFileSync(join(ROOT, "web6/book.js"), "utf8");
@@ -2127,7 +2147,7 @@ const ALBUM_FIXTURE = [
       const peek = readFileSync(join(ROOT, "web/card-peek.js"), "utf8");
       ok("手機：長按牌原地放開＝看詳情（墨池開詳情抽屜、疊印台浮出放大卡，點別處收起）",
         drag6.includes("const held = !cancelled && state.touch && onHold") &&
-          app6h.includes("onHold: (p) => showCard(p.tag,") &&
+          app6h.includes('if (p.from === "hand" && hand?.menuAt(p.tag, node)) return;') && app6h.includes('showCard(p.tag, p.from === "pool" || p.from === "library" ? p.from : null);') &&
           fuse6h.includes("if (info) showPeek(node, info);") &&
           peek.includes('document.addEventListener("pointerdown", touchDismiss, true)'));
       // 2026-10-06：卡冊（book.html）。次數由墨池、疊印台在存成品之前記（先存的話第一次補算會算兩次）。
