@@ -1953,6 +1953,20 @@ const ALBUM_FIXTURE = [
             readFileSync(join(ROOT, "web6/drag.js"), "utf8").includes('const pocket = zone.sink === "pocket";') &&
             [app6g, fuse6g].every((s) => s.includes("...(hand?.groupZones() || []),") && s.includes('if (zone.startsWith("favgroup:")) return hand.dropToGroup(zone.slice(9), p.tag);') && s.includes('if (p.from === "hand" && hand?.menuAt(p.tag, node)) return;')) &&
             book6g.includes("holdMenu: true,"));
+        {
+          const qp = readFileSync(join(ROOT, "web6/quick-parse.js"), "utf8");
+          const parse6q = readFileSync(join(ROOT, "web6/parse.js"), "utf8");
+          const pp6 = readFileSync(join(ROOT, "web6/paste-prompt.js"), "utf8");
+          const idx6q = readFileSync(join(ROOT, "web6/index.html"), "utf8");
+          const fuseH6q = readFileSync(join(ROOT, "web6/fuse.html"), "utf8");
+          ok("墨池、疊印台原地從圖變成牌：拖圖、貼圖（捕捉階段先看、文字照舊交給貼上提示詞）、「從圖」按鈕；解析完先挑／確定直接放／全部直接放（跟解析池設定同一個）；在解析池打開不重跑",
+            qp.includes('const AFTER_KEY = "mochi.parse.after.v1";') && qp.includes('const TAB_KEY = "mochi.parse.tab.v1";') && qp.includes('fetch("/api/parse", {') &&
+              /e\.stopPropagation\(\);\s*take\(f\);\s*\},\s*true\s*\);/.test(qp) && pp6.includes("if (e.defaultPrevented) return;") &&
+              qp.includes('if (autoT && !e.target.closest(".qp-add")) stopAuto();') &&
+              parse6q.includes('import { AFTER_MODES, parseAfter, setParseAfter } from "./quick-parse.js";') &&
+              [app6g, fuse6g].every((s) => s.includes("mountQuickParse({")) &&
+              idx6q.includes('id="pool-image"') && fuseH6q.includes('id="image-btn"') && [idx6q, fuseH6q].every((s) => s.includes('href="quick-parse.css"')));
+        }
         ok("偏好卡牌照花色分段可以關（每台裝置記在 mochi.fav.bysuit）：tags 存自己排的順序、分段只在擺出來時排；分段時插牌只換同花色那幾格，關掉時跨花色的順序還在",
           hand6c.includes('const SUIT_KEY = "mochi.fav.bysuit";') && hand6c.includes("const ordered = () => (segmented ? bySuit(tags) : tags);") &&
             hand6c.includes("tags = base.map((t) => (suitRank(t) === r ? seq[k++] : t));") && hand6c.includes("if (!segmented) return at;") &&
