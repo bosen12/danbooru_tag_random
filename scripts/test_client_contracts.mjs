@@ -1926,6 +1926,15 @@ const ALBUM_FIXTURE = [
           styles6c.includes('html[data-booting] .library:not([data-collapsed="false"]) #lib-grid:empty {\n    min-height: calc(var(--space-2xl) * 4);') &&
             styles6c.includes('html[data-booting] .library[data-collapsed="false"] #lib-grid:empty {\n    min-height: 60dvh;') &&
             styles6c.includes("html[data-booting] #suit-tabs:empty {\n    min-height: 44px;"));
+        // 2026-12-04 第二段：牌組面板、新裝置的托盤。
+        const decks6c = readFileSync(join(ROOT, "web6/decks.js"), "utf8");
+        const hand6c = readFileSync(join(ROOT, "web6/hand.js"), "utf8");
+        ok("牌組面板第一次開：先等清單（最多 FIRST_WAIT）再出來，不在往上滑的時候被撐高；等的時候再按不重開、清單不重抓",
+          decks6c.includes("export const FIRST_WAIT = 80;") && decks6c.includes("if (cache !== null) return showDecks(opts);") &&
+            decks6c.includes("Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, FIRST_WAIT))])") &&
+            decks6c.includes("initialLoad = (first || loadDecks({ strict: true })).then("));
+        ok("新裝置第一次開：伺服器的偏好卡牌晚到、自己沒開關過托盤，就跟下次開頁一樣打開（不再第一次收著、第二次才開）",
+          hand6c.includes("if (wasEmpty && tags.length && !open && startOpen == null && read(openKey, null) === null) return setOpen(true);"));
       }
       {
         const book6q = readFileSync(join(ROOT, "web6/book.js"), "utf8");
