@@ -1762,7 +1762,7 @@ const ALBUM_FIXTURE = [
     ok("偏好卡牌：共用 hand.js，不限張數；所有房間、所有裝置同一份（hand-store.js，存在伺服器），疊印台以前那份併進來", hand6.includes("export function createHand(") && hand6.includes("max = Infinity") && app6.includes("store: handStore,") && fuse6.includes("store: handStore,") && fuse6.includes('mergeLegacyHand("mochi.fuse.hand.v1");') && readFileSync(join(ROOT, "web6/book.js"), "utf8").includes('const HAND_KEY = "mochi.hand.v1";'));
     ok("偏好卡牌多到疊也看不清：平平一排、左右捲（滾輪也捲），新加的捲到看得到", hand6.includes("const scrolls = (n, w, room) =>") && hand6.includes("body.scrollLeft += e.deltaY;") && hand6.includes("else reveal0(tag);") && css6.includes('.fav-hand[data-scroll="true"] .fav-body {'));
     ok("偏好卡牌鈕：墨池在只抽牌左邊、疊印台在撤回左邊", fuseHtml6.indexOf('id="hand-btn"') >= 0 && fuseHtml6.indexOf('id="hand-btn"') < fuseHtml6.indexOf('id="undo"') && app6.indexOf("hand-btn") < app6.indexOf('"只抽牌"'));
-    ok("已經在卡池的不擺在托盤上；從卡池拿下來飛回托盤、不回字盒", hand6.includes("tags.filter((t) => !inPool(t) && groups.shows(t))") && fuse6.includes("(hand?.has(tag) && hand.nodeOf(tag)) || caseCard(tag)") && app6.includes("const homeNow = () => (hand?.has(tag) && hand.nodeOf(tag)) || libCardNode(tag);"));
+    ok("已經在卡池的不擺在托盤上；從卡池拿下來飛回托盤、不回字盒", hand6.includes("ordered().filter((t) => !inPool(t) && groups.shows(t))") && fuse6.includes("(hand?.has(tag) && hand.nodeOf(tag)) || caseCard(tag)") && app6.includes("const homeNow = () => (hand?.has(tag) && hand.nodeOf(tag)) || libCardNode(tag);"));
     ok("挑牌模式：字盒點一下加、再點一下拿掉；托盤可以拖進拖出", fuse6.includes("if (hand?.editing) hand.toggle(card.tag") && app6.includes("if (hand?.editing) return void hand.toggle(card.tag") && fuse6.includes('{ id: "hand", el: hand?.el') && app6.includes('{ id: "hand", el: hand?.el'));
     ok("托盤的牌跟墨池字盒同一張：墨池量、存起來，兩個房間都用同一個大小（開頁就用存著的，不跳），圖立刻載", hand6.includes("n?.offsetWidth") && hand6.includes('img.loading = "eager"') && !fuse6.includes('sample: () => $("case-grid")') && app6.includes('sample: () => $("lib-grid")?.querySelector(".card")') && hand6.includes('const SIZE_KEY = "mochi.fav.size";') && hand6.includes("write(SIZE_KEY, { w: size.w, fs: size.fs });") && !/\n\.fav-card \{[^}]*box-shadow/.test(css6));
     {
@@ -1953,6 +1953,11 @@ const ALBUM_FIXTURE = [
             readFileSync(join(ROOT, "web6/drag.js"), "utf8").includes('const pocket = zone.sink === "pocket";') &&
             [app6g, fuse6g].every((s) => s.includes("...(hand?.groupZones() || []),") && s.includes('if (zone.startsWith("favgroup:")) return hand.dropToGroup(zone.slice(9), p.tag);') && s.includes('if (p.from === "hand" && hand?.menuAt(p.tag, node)) return;')) &&
             book6g.includes("holdMenu: true,"));
+        ok("偏好卡牌照花色分段可以關（每台裝置記在 mochi.fav.bysuit）：tags 存自己排的順序、分段只在擺出來時排；分段時插牌只換同花色那幾格，關掉時跨花色的順序還在",
+          hand6c.includes('const SUIT_KEY = "mochi.fav.bysuit";') && hand6c.includes("const ordered = () => (segmented ? bySuit(tags) : tags);") &&
+            hand6c.includes("tags = base.map((t) => (suitRank(t) === r ? seq[k++] : t));") && hand6c.includes("if (!segmented) return at;") &&
+            hand6c.includes("const multi = segmented && ") && !hand6c.includes("tags = bySuit(tags);") &&
+            hg6.includes('mk("button", "fav-gsort"') && hand6c.includes("bySuit: { on: () => segmented, set: (v) => setSegmented(v) },"));
         ok("偏好卡牌群組：托盤至少擺得下標頭（選了群組只剩一兩張時膠囊不被擠扁）",
           hand6c.includes("Math.max(Math.max(m, 1) * (w + GAP) - GAP + 40, 360, headW)") && hand6c.includes("function measureHead(sig)"));
       }
