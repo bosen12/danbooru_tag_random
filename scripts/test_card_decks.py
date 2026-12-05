@@ -87,6 +87,12 @@ ok("偏好角色：還沒存過 saved=False、空的", f0["saved"] is False and 
 f1 = card_decks.save_fav_chars({"tags": ["hatsune miku", "kagamine rin", "hatsune miku", 3, "", "  "]})
 ok("偏好角色：照順序、去重、不是字串的不收", f1["tags"] == ["hatsune miku", "kagamine rin"] and f1["saved"])
 ok("偏好角色：讀回來一樣", card_decks.load_fav_chars()["tags"] == ["hatsune miku", "kagamine rin"] and card_decks.load_fav_chars()["saved"])
+_kept = card_decks.load_fav_chars()["tags"]
+try:
+    card_decks.save_fav_chars({"tags": [None, 1, {"tag": "x"}]})
+    ok("偏好角色：整份都是壞的不會把名單清空", False)
+except card_decks.DeckError:
+    ok("偏好角色：整份都是壞的不會把名單清空", card_decks.load_fav_chars()["tags"] == _kept)
 card_decks.save_fav_chars({"tags": []})
 ok("偏好角色：清空也算存過（別台不會再把舊的搬回來）", card_decks.load_fav_chars() == {**card_decks.load_fav_chars(), "tags": [], "saved": True})
 try:

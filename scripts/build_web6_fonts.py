@@ -13,7 +13,6 @@ import html
 import json
 from pathlib import Path
 import re
-import sys
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]

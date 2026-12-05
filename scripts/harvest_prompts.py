@@ -12,7 +12,6 @@ import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import os
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
