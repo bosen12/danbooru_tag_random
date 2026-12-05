@@ -95,6 +95,12 @@ assert.equal(t('LoRA 清單載入失敗：Failed to fetch'), 'Could not load LoR
 assert.equal(t('底模清單載入失敗：連不到 ComfyUI：x'), 'Could not load checkpoints: Cannot reach ComfyUI: x');
 assert.equal(t('連續失敗三張，停下來了：ComfyUI 那邊出錯：x'), 'Stopped after three consecutive failures: ComfyUI error: x');
 for (const label of ['舊版：', '要搬：', '正在搬：', '略過：', '失敗：', '原本的檔備份在：', '這台用主機的連線：', '烤失敗了：', '原始碼在 GitHub：']) assert.match(t(label), /: $/, label);
+// 幾個片段各有翻譯、拼起來的整句對不上：「{0} 張」這類短模板會吞掉整句，後半留中文。
+assert.equal(t('撤回：放上自製牌「my card」（Z）'), 'Undo · Layered custom card “my card” (Z)');
+assert.equal(t('12 張（2 張詞庫裡已經沒有）'), '12 cards (2 no longer in the library)');
+assert.equal(t('120 張圖・先看 60 張'), '120 images · showing 60');
+assert.match(t('跟著「和服」上來，2/4 張試印有它：被同一格或相剋的字擠掉'), /^Included with “.+” · In 2\/4 proofs: Replaced by a slot or tag conflict$/);
+assert.equal(t('目前用的是自己的工作流：生圖照它圖裡的 steps／CFG。Hires 一律用這裡的。'), 'Your imported workflow controls generation steps and CFG. Hires always uses these settings.');
 globalThis.location = { pathname: '/fuse.html' };
 globalThis.history = { state: null, replaceState(value) { this.state = value; } };
 const snapshots = new Map();
