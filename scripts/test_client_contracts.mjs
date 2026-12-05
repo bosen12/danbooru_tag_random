@@ -2440,6 +2440,8 @@ const ALBUM_FIXTURE = [
           ['\n      ["Delete", "字盒的牌：丟進廢字簍（按 Z 撿回來）"],', ""],
           // 2026-10-27 web6 的卡冊：卡盒改成偏好卡牌（web7 照舊）。
           ['["B", "打開、收起偏好卡牌"]', '["B", "打開、收起卡盒"]'],
+          // 2026-12-06 web6 的解析池沒有找牌的框，「/」不列（web7 沒有解析池）。
+          ['  // 解析池沒有找牌的框，按 / 什麼都不會發生：那一行不列。\n  const common = room === "parse" ? COMMON.filter(([k]) => k !== "/") : COMMON;\n  const groups = [...(ROOMS[room] || []), ["每一頁", common]];', '  const groups = [...(ROOMS[room] || []), ["每一頁", COMMON]];'],
         ].reduce((text, [a, b]) => text.replace(a, b), readFileSync(join(ROOT, "web6/keys-help.js"), "utf8").replace(/\r\n/g, "\n")) === readFileSync(join(ROOT, "web7/keys-help.js"), "utf8").replace(/\r\n/g, "\n") &&
           ["web6", "web7"].every((d) =>
             [["app.js", "mochi"], ["fuse.js", "fuse"], ["book.js", "book"], ["album.js", "album"]].every(([f, room]) => readFileSync(join(ROOT, d, f), "utf8").includes(`mountKeysHelp("${room}");`)) &&
@@ -2702,6 +2704,7 @@ const ALBUM_FIXTURE = [
   ok("解析池：第一次準備會偵測 WD14 Tagger 節點和模型，缺了問要不要裝",
     read("setup_tasks.py").includes('_check("fetch_tagger.py")') && read("web6/setup-panel.js").includes("tagger: [[") && read("scripts/fetch_tagger.py").includes('MODEL = "wd-vit-tagger-v3"'));
   ok("解析池：手機頂欄五格一排", read("web6/locale.css").includes(".page-switch { order: 3; width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }"));
+  ok("快捷鍵說明：解析池沒有找牌的框，「/」那一行不列", read("web6/keys-help.js").includes('room === "parse" ? COMMON.filter(([k]) => k !== "/") : COMMON') && !read("web6/parse.js").includes('e.key === "/"'));
   // 2026-12-06：墨池那格五頁都沒有說明、作品冊的卡冊也漏了；換頁鈕游標停上去每格都要講這間做什麼。
   ok("頂欄換頁鈕：每頁連到別間的那幾格都有 title", ["index", "fuse", "book", "album", "parse"].every((page) => {
     const links = [...read(`web6/${page}.html`).matchAll(/<a href="([^"]+)"([^>]*)><span class="page-switch-(?:ink|label)/g)];
