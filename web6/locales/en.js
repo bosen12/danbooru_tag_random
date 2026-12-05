@@ -791,7 +791,7 @@ POS 複製好了|Prompt copied
 從現在起印的每一張都會記下用了哪個底模、哪些 LoRA；收藏喜歡的、撤下不要的，這裡就看得出哪個模型最合你。|New images track their checkpoint and LoRA. Save or discard results to compare model performance.
 讀不到作品冊：伺服器沒開，或連不到主機|Gallery unavailable. Check that the server is running and reachable.
 讀不到作品冊。|Gallery unavailable.
-代表作在這一級分級看不到|Representative image hidden by your rating setting
+代表作在這一級分級看不到|Hidden at this rating
 還沒有印好的|No generated images yet
 平均畫|Average generation
 常配的牌|Frequently used cards
