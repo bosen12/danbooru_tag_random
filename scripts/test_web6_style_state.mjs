@@ -20,13 +20,13 @@ test('wall empty lifecycle updates its own heading state', () => {
     assert.equal(nodes['wall-empty'].hidden, hasShots);
     assert.equal(nodes['wall-head'].dataset.hasShots, String(hasShots));
   }
-  assert.equal((app.match(/syncWallEmpty\(/g) || []).length, 6, 'draw/render/remove/restore/cancel all synchronize wall state');
+  assert.equal((app.match(/syncWallEmpty\(/g) || []).length, 7, 'draw/render/remove/restore/cancel and other tabs removing shots all synchronize wall state');
 });
 test('float lifecycle keeps its existing show and inert states on cached button renders', () => {
   const attrs = node => ({ on: new Set(), toggleAttribute(name, force) { force ? this.on.add(name) : this.on.delete(name); return !!force; }, ...node });
-  const float = attrs({ dataset: {key: 'false|0|1|1'}, childElementCount: 1, inert: true, hidden: false });
+  const float = attrs({ dataset: {key: 'false|0|1|1|false|'}, childElementCount: 1, inert: true, hidden: false });
   const html = attrs({});
-  const ctx = { $: () => float, document: { body: {dataset: {}}, documentElement: html }, settings: {n: 1}, generator: {busy: false, pending: 0}, looping: false, drawingRounds: 0, goBarVisible: false, shots: [], pool: new Set(['x']), pickerMQ: {matches: false} };
+  const ctx = { $: () => float, document: { body: {dataset: {}}, documentElement: html }, settings: {n: 1}, generator: {busy: false, pending: 0}, looping: false, drawingRounds: 0, goBarVisible: false, shots: [], pool: new Set(['x']), pickerMQ: {matches: false}, busyNow: () => false, infinite: false, hiresStatusKey: () => '' };
   vm.createContext(ctx);
   const render = vm.runInContext(fn('renderGoFloat') + '\nrenderGoFloat', ctx);
   render();
@@ -44,4 +44,13 @@ test('broad body/html/section relational selectors are absent; local relations r
   for (const file of ['styles.css', 'card.css', 'fuse.css']) assert.doesNotMatch(read(file), /\b(?:body|html|section):has\(/, file);
   assert.match(read('styles.css'), /\.switch:has\(input:checked\)/);
   assert.match(read('fuse.css'), /\.trial-face:has\(img\)/);
+});
+
+test('room stylesheets do not style the shared model-picker frame by a bare .lg', () => {
+  // LoRA／底模／工作流面板的外框是 .lora-modal-inner.lg（models.css）。疊印台卡池圖例以前也叫 .lg，
+  // 它的 ::before 在疊印台變成面板格線的第一格，三欄全部錯位。房間自己的 .lg 要限定在自己的容器裡。
+  for (const file of ['styles.css', 'card.css', 'fuse.css']) {
+    assert.doesNotMatch(read(file), /^\.lg(?![\w-])/m, file);
+  }
+  assert.match(read('fuse.css'), /\.pool-legend \.lg::before/);
 });
