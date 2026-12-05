@@ -2704,7 +2704,7 @@ const ALBUM_FIXTURE = [
   ok("解析池：第一次準備會偵測 WD14 Tagger 節點和模型，缺了問要不要裝",
     read("setup_tasks.py").includes('_check("fetch_tagger.py")') && read("web6/setup-panel.js").includes("tagger: [[") && read("scripts/fetch_tagger.py").includes('MODEL = "wd-vit-tagger-v3"'));
   ok("解析池：手機頂欄五格一排", read("web6/locale.css").includes(".page-switch { order: 3; width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }"));
-  ok("Discord 設定的開關列不會被直排 flex 壓回 48px（說明字長一點就從框上下凸出去）", /\.same-switch\.tg-switch \{\n  appearance: none;\n  flex-shrink: 0;/.test(read("web6/discord.css")));
+  ok("Discord 設定的開關列不會被直排 flex 壓回 48px（說明字長一點就從框上下凸出去）", /\.same-switch\.tg-switch \{\r?\n  appearance: none;\r?\n  flex-shrink: 0;/.test(read("web6/discord.css")));
   ok("快捷鍵說明：解析池沒有找牌的框，「/」那一行不列", read("web6/keys-help.js").includes('room === "parse" ? COMMON.filter(([k]) => k !== "/") : COMMON') && !read("web6/parse.js").includes('e.key === "/"'));
   // 2026-12-06：墨池那格五頁都沒有說明、作品冊的卡冊也漏了；換頁鈕游標停上去每格都要講這間做什麼。
   ok("頂欄換頁鈕：每頁連到別間的那幾格都有 title", ["index", "fuse", "book", "album", "parse"].every((page) => {
