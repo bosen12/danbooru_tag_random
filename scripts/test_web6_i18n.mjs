@@ -95,6 +95,10 @@ assert.equal(t('LoRA 清單載入失敗：Failed to fetch'), 'Could not load LoR
 assert.equal(t('底模清單載入失敗：連不到 ComfyUI：x'), 'Could not load checkpoints: Cannot reach ComfyUI: x');
 assert.equal(t('連續失敗三張，停下來了：ComfyUI 那邊出錯：x'), 'Stopped after three consecutive failures: ComfyUI error: x');
 for (const label of ['舊版：', '要搬：', '正在搬：', '略過：', '失敗：', '原本的檔備份在：', '這台用主機的連線：', '烤失敗了：', '原始碼在 GitHub：']) assert.match(t(label), /: $/, label);
+// 牌名自己帶括號（三百多張）：以前「{0}（{1}）」從名字中間切開，變成「上目使い (眼睛向上看）（upturned eyes)」。
+assert.equal(t('上目使い（眼睛向上看）（upturned eyes）・姿勢・視線'), 'upturned eyes · Pose · Gaze');
+assert.equal(t('撤回：放上「腰帶（和服）」（Z）'), 'Undo · Layered “obi” (Z)');
+assert.equal(t('紅髮（red hair）・長相・髮色'), 'red hair · Appearance · Hair color');
 // 幾個片段各有翻譯、拼起來的整句對不上：「{0} 張」這類短模板會吞掉整句，後半留中文。
 assert.equal(t('撤回：放上自製牌「my card」（Z）'), 'Undo · Layered custom card “my card” (Z)');
 assert.equal(t('12 張（2 張詞庫裡已經沒有）'), '12 cards (2 no longer in the library)');

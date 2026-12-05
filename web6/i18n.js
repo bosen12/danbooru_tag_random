@@ -27,8 +27,27 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 中文那一邊的空格位寫 {0} 或 {0!} 都認（字典裡有十幾句左邊也寫了 {0!}，以前整句對不上，英文版露出中文）。
 const compiled = [...templates].sort((a, b) => b[0].replace(/\{\d+!?\}/g, "").length - a[0].replace(/\{\d+!?\}/g, "").length).map(([source, target]) => {
   const parts = source.split(/\{\d+!?\}/);
-  return { re: new RegExp("^" + parts.map(escape).join("([\\s\\S]*?)") + "$"), target };
+  return { re: new RegExp("^" + parts.map(escape).join("([\\s\\S]*?)") + "$"), parts, target };
 });
+// 牌名自己帶括號（上目使い（眼睛向上看）、腰帶（和服），三百多張）：「{0}（{1}）」最短比對會從名字中間切開，
+// 英文版變成「上目使い (眼睛向上看）（upturned eyes)」。切出來的括號不成對時，改用最長比對再試一次。
+function balanced(s) {
+  let full = 0, half = 0;
+  for (const ch of s) {
+    if (ch === "（") full++;
+    else if (ch === "）" && --full < 0) return false;
+    else if (ch === "(") half++;
+    else if (ch === ")" && --half < 0) return false;
+  }
+  return full === 0 && half === 0;
+}
+function matchTemplate(entry, text) {
+  const match = text.match(entry.re);
+  if (!match || match.slice(1).every(balanced)) return match;
+  entry.greedy ||= new RegExp("^" + entry.parts.map(escape).join("([\\s\\S]*)") + "$");
+  const wide = text.match(entry.greedy);
+  return wide && wide.slice(1).every(balanced) ? wide : match;
+}
 // Chinese counters have no plural; English units after a lone 1 read singular.
 const singular = { uses: "use", images: "image", cards: "card", items: "item", days: "day", times: "time", proofs: "proof", additions: "addition", achievements: "achievement", categories: "category", subcategories: "subcategory", steps: "step", slots: "slot", seconds: "second", models: "model", minutes: "minute", hours: "hour", groups: "group", generations: "generation", conflicts: "conflict", checkpoints: "checkpoint", LoRAs: "LoRA" };
 const one = new RegExp(`(^|[^\\d.,/])1 ((?:[a-z]+ )?)(${Object.keys(singular).join("|")})\\b`, "g");
@@ -63,8 +82,9 @@ function translate(source, depth) {
   const exact = messages[trim] ?? labels.get(trim);
   if (exact !== undefined) return keep(exact);
   if (depth < 4) {
-    for (const { re, target } of compiled) {
-      const match = trim.match(re);
+    for (const entry of compiled) {
+      const { target } = entry;
+      const match = matchTemplate(entry, trim);
       if (match) return keep(target.replace(/\{(\d+)(!?)\}/g, (_, i, verbatim) => verbatim ? match[Number(i) + 1] : translate(match[Number(i) + 1], depth + 1)));
     }
     // UI summaries compose independently translated values with these separators.
