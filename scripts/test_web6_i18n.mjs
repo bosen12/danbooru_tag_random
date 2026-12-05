@@ -99,6 +99,11 @@ for (const label of ['舊版：', '要搬：', '正在搬：', '略過：', '失
 assert.equal(t('上目使い（眼睛向上看）（upturned eyes）・姿勢・視線'), 'upturned eyes · Pose · Gaze');
 assert.equal(t('撤回：放上「腰帶（和服）」（Z）'), 'Undo · Layered “obi” (Z)');
 assert.equal(t('紅髮（red hair）・長相・髮色'), 'red hair · Appearance · Hair color');
+// 同一個中文名的好幾張牌（旗袍：qipao、china dress）：寫成「名（tag）」時照括號裡那張，不是字典裡的第一張。
+assert.equal(t('旗袍（china dress）・服裝'), 'china dress · Clothing');
+assert.equal(t('旗袍（qipao）'), 'qipao');
+assert.equal(t('從偏好角色拿掉：約兒'), 'Remove ' + t('約兒') + ' from favorite characters');
+assert.equal(t('角色群組：偏好角色、角色 A'), 'Character groups: 偏好角色、角色 A', 'group names are user content; group-picks.js translates the built-in one itself');
 // 幾個片段各有翻譯、拼起來的整句對不上：「{0} 張」這類短模板會吞掉整句，後半留中文。
 assert.equal(t('撤回：放上自製牌「my card」（Z）'), 'Undo · Layered custom card “my card” (Z)');
 assert.equal(t('12 張（2 張詞庫裡已經沒有）'), '12 cards (2 no longer in the library)');

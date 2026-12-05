@@ -20,6 +20,9 @@ export function takeLanguageState() {
   } catch { return null; }
 }
 const labels = new Map();
+// 一個中文名對到好幾張牌（旗袍：qipao、china dress，一百五十組）：labels 只記第一張，
+// 英文版「china dress」那張牌面寫成 qipao。牌上有 data-tag、或寫成「旗袍（china dress）」時照那張自己的。
+const shared = new Map();
 const han = /[\u3400-\u9fff]/;
 const excluded = "script, style, code, pre, textarea, input, [contenteditable], [data-no-i18n]";
 const attrs = ["title", "aria-label", "aria-description", "placeholder", "alt"];
@@ -55,7 +58,11 @@ const one = new RegExp(`(^|[^\\d.,/])1 ((?:[a-z]+ )?)(${Object.keys(singular).jo
 const echo = /(^|[·:\n]\s*)([^()·:\n]+?) \(\2\)/g;
 
 export function registerLexicon(data) {
-  for (const item of data.tags || []) if (item.zh && !labels.has(item.zh)) labels.set(item.zh, item.tag);
+  for (const item of data.tags || []) {
+    if (!item.zh) continue;
+    if (!labels.has(item.zh)) labels.set(item.zh, item.tag);
+    else if (labels.get(item.zh) !== item.tag) (shared.get(item.zh) || shared.set(item.zh, new Set([labels.get(item.zh)])).get(item.zh)).add(item.tag);
+  }
   for (const [id, zh] of Object.entries(data.groupZh || {})) {
     const en = groups[id] || data.groupEn?.[id] || id.replace(/_/g, " ").replace(/\b\w/, (c) => c.toUpperCase());
     if (!messages[zh]) labels.set(zh, en);
@@ -81,6 +88,8 @@ function translate(source, depth) {
   const keep = (text) => source.replace(trim, () => text);
   const exact = messages[trim] ?? labels.get(trim);
   if (exact !== undefined) return keep(exact);
+  const named = shared.size && trim.match(/^(.+)（([^（）]+)）$/);
+  if (named && shared.get(named[1])?.has(named[2])) return keep(named[2]);
   if (depth < 4) {
     for (const entry of compiled) {
       const { target } = entry;
@@ -143,7 +152,10 @@ export function translateTree(root) {
     // translates before the element has a parent, so it cannot tell yet. Wait for insertion;
     // the observer translates it then, with its context.
     if (!node.isConnected && /^[㐀-鿿]$/.test(node.data.trim())) continue;
-    let result = t(node.data);
+    const own = shared.get(node.data.trim()) && node.parentElement.closest("[data-tag]")?.dataset.tag;
+    // 共用中文名的牌名還沒放進牌裡：看不到是哪一張，等插進頁面時再翻（跟上面的單字印章一樣）。
+    if (shared.has(node.data.trim()) && !own && !node.isConnected) continue;
+    let result = own && shared.get(node.data.trim()).has(own) ? node.data.replace(node.data.trim(), () => own) : t(node.data);
     // A counter in its own node (<b>1</b><span>次</span>) reads the number beside it.
     const unit = result.trim();
     if (singular[unit] && (node.previousSibling ?? node.parentElement.previousSibling)?.textContent.trim() === "1") result = result.replace(unit, singular[unit]);
