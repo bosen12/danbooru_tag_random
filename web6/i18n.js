@@ -172,7 +172,10 @@ export function translateTree(root) {
     context = "";
     // A counter in its own node (<b>1</b><span>次</span>) reads the number beside it.
     const unit = result.trim();
-    if (singular[unit] && (node.previousSibling ?? node.parentElement.previousSibling)?.textContent.trim() === "1") result = result.replace(unit, singular[unit]);
+    // 跳過中間只有空白的字（數字和單位中間留空白，讀屏才不會念成「1uses」）。
+    let before = node.previousSibling ?? node.parentElement.previousSibling;
+    while (before?.nodeType === 3 && !before.data.trim()) before = before.previousSibling;
+    if (singular[unit] && before?.textContent.trim() === "1") result = result.replace(unit, singular[unit]);
     if (result !== node.data) node.data = result;
   }
   return root;
