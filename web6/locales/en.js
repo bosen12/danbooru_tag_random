@@ -1515,7 +1515,7 @@ ComfyUI 沒有回報 checkpoint|ComfyUI returned no checkpoints.
 只看收藏的、撤下的、印壞的、Hires。點一列看配方，可以補收藏、把牌帶回墨池。|Filter saved, discarded, failed or upscaled images. Open a row to inspect its recipe, save it or reuse the cards.
 使用教學|Tutorial
 墨池 · 介紹影片|Mochi · Intro film
-墨池 · 疊印台 · 使用教學|Mochi · Fuse Bed · Tutorial
+墨池 · 疊印台 · 使用教學|Mochi · Ink Pool & Fuse Bed Tutorial
 排字匣 · Danbooru case|Danbooru Case
 排字匣 · 墨池 · 疊印台|Danbooru Case · Ink Pool · Fuse Bed
 墨池 & 疊印台 · How to|Ink Pool & Fuse Bed
