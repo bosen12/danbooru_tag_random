@@ -371,8 +371,8 @@ async function boot() {
       // 已經開著的詳情（作品冊、日誌點牌名過來，開頁就打開）：那一行「加入」也補上。
       for (const dd of document.querySelectorAll("dd[data-added-of]")) {
         const added = lib.byTag.get(dd.dataset.addedOf)?.added;
-        if (added && dd.textContent !== added) {
-          dd.textContent = added;
+        if (added && dd.textContent !== dayOf(added)) {
+          dd.textContent = dayOf(added);
           swapIn(dd, `added:${added}`, { firstToo: true });
         }
       }
@@ -2136,7 +2136,7 @@ function peekInfo(node) {
   if (!card) return null;
   const c = countOf(card.tag);
   const facts = cardFacts(card, lexNow(), data).filter(([k]) => k !== "分級");
-  if (!card.custom) facts.unshift(["加入", card.added || "沒有日期"]);
+  if (!card.custom) facts.unshift(["加入", card.added ? dayOf(card.added) : "沒有日期"]);
   if (card.banned) facts.unshift(["禁用", banReason(card)]);
   facts.unshift(["用過", c ? `${fmt(c)} 次・最近 ${ago(lastOf(card.tag))}` : "還沒用過"]);
   return {
@@ -2343,6 +2343,10 @@ function rankIn(card, cards) {
   return cards.filter((x) => countOf(x.tag) > c).length + 1;
 }
 
+// 加入日（2026-09-06）照「最近一次」那一行的寫法（2026/9/6、9/6/2026）：同一張表裡兩種日期格式。
+// 只用在詳情、滑過的小卡；卡冊格子上的短日期照舊。
+const dayOf = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(dateLocale, { timeZone: "UTC" }) : iso);
+
 function ago(ms) {
   if (!ms) return "還沒用過";
   const d = Date.now() - ms;
@@ -2390,7 +2394,7 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
     el("dd", {}, ago(usage.last[card.tag] || 0)),
     el("dt", {}, "加入"),
     // 標著牌名：加入日晚到（網址 #card= 直接開詳情時還沒讀到）就補上，不留著「沒有日期」。
-    el("dd", { dataset: { addedOf: card.tag } }, card.added || "沒有日期"),
+    el("dd", { dataset: { addedOf: card.tag } }, card.added ? dayOf(card.added) : "沒有日期"),
     card.banned ? el("dt", {}, "禁用") : null,
     card.banned ? el("dd", {}, banReason(card)) : null,
     el("dt", {}, "戰績"),
