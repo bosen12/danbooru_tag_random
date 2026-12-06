@@ -1325,7 +1325,7 @@ function paintCell(cell, card, rank) {
     delete cell.dataset.warZero;
     delete cell.dataset.face;
     n.textContent = c ? fmt(c) : "—";
-    unit.textContent = c ? "次" : "未使用";
+    unit.textContent = !c ? "未使用" : english && c === 1 ? "use" : "次";
     when.textContent = card.added || "";
   }
   const old = cell.querySelector(".book-rank");
@@ -2421,7 +2421,7 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
           "div",
           { class: "book-big", style: `--share: ${share}` },
           big,
-          el("span", {}, c ? "張圖用過它" : "還沒進過任何一張圖"),
+          el("span", {}, !c ? "還沒進過任何一張圖" : english && c === 1 ? "image used this card" : "張圖用過它"),
           // 跟用最多的那張比的長條：一眼看出它算常用還是冷門。
           c ? el("i", { class: "book-bar-fill", "aria-hidden": "true" }) : null
         ),
