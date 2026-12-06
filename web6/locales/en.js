@@ -2562,7 +2562,7 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 送去墨池|Sending to Ink Pool
 不擠掉池裡的牌|Squeezes out nothing
 已經在合成池裡|Already pinned
-放不進合成池（被廢字簍或規則擋下）|Can't be pinned (blocked by the trash or the rules)
+放不進合成池（被廢字簍或規則擋下）|Can't be pinned (in Blocked cards, or ruled out)
 以它為中心|Center on it
 兩張都留著|Both stay
 偏好卡牌群組|Favorite card groups
@@ -3303,7 +3303,7 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 連不到 {0}|Cannot reach {0!}
 印好 {0} 張了|{0} images ready
 照這張再印：{0}帶去墨池…|Print this again: sending {0} to Ink Pool…
-{0}・在卡冊看這張牌|{0!} · View this card in the card book
+{0}・在卡冊看這張牌|{0!} · View this card in the Card Book
 {0}・看這張牌|{0!} · View this card
 時代：{0}|Era: {0}
 這張用 {0}|This image used {0!}
@@ -3311,11 +3311,11 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 換好了，但這台找不到：{0}|Switched, but this computer is missing: {0!}
 這台找不到 {0}，其他照那張|Missing {0!} here; everything else matches
 模型換成 {0} 了|Models switched to {0!}
-「{0}」這個位置抽不出別張了：規則、廢字簍把其他的都擋掉了|No other card fits “{0}”'s slot: rules and the trash block the rest
+「{0}」這個位置抽不出別張了：規則、廢字簍把其他的都擋掉了|No other card fits “{0}”'s slot: rules and Blocked cards rule out the rest
 換了：{0} → {1}，送去印了|Swapped: {0} → {1}, sent to print
 換了：{0} → {1}|Swapped: {0} → {1}
 只重抽試印 {0} 的這個位置，其他補的牌不動|Redraw only this slot in proof {0}; other engine cards stay
-試印 {0} 的這個位置抽不出別張了（規則、廢字簍擋掉了其他的）|No other card fits this slot in proof {0} (rules and the trash block the rest)
+試印 {0} 的這個位置抽不出別張了（規則、廢字簍擋掉了其他的）|No other card fits this slot in proof {0} (rules and Blocked cards rule out the rest)
 試印 {0} 換了：{1} → {2}|Proof {0} swapped: {1} → {2}
 花色：{0}|Suit: {0}
 排序：{0}|Sort: {0}
