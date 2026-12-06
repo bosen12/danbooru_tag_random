@@ -602,7 +602,7 @@ function renderSuits({ groups = true } = {}) {
           // --lit：這個花色點亮了幾成，畫成圖章外圈的一圈（book.css）。
           style: `--suit: var(--suit-${s}); --lit: ${(usedIn(s) / totalIn(s)).toFixed(3)}`,
           "aria-pressed": ui.suit === s && !shelf?.active() ? "true" : "false",
-          title: `${CARD_SUIT_INFO[s].zh}：點亮 ${usedIn(s)} / ${totalIn(s)} 張`,
+          title: `${CARD_SUIT_INFO[s].zh}：點亮 ${fmt(usedIn(s))} / ${fmt(totalIn(s))} 張`,
           onclick: (e) => pickSuit(s, e.currentTarget),
         },
         el("b", { "aria-hidden": "true" }, CARD_SUIT_INFO[s].glyph),
