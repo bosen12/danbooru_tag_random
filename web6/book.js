@@ -2062,9 +2062,10 @@ function emptyNote() {
       el(
         "span",
         {},
+        // 色情已經是最高一級，不說「色情以上」。
         hidden.length > 1
-          ? `一共 ${hidden.length} 張搜得到的被擋住；${RATING_LABEL[need]}以上才有，或打開分級左邊的「不限制」。`
-          : `${RATING_LABEL[need]}以上才有，或打開分級左邊的「不限制」。`
+          ? `一共 ${hidden.length} 張搜得到的被擋住；${need === "explicit" ? `${RATING_LABEL[need]}才有` : `${RATING_LABEL[need]}以上才有`}，或打開分級左邊的「不限制」。`
+          : `${need === "explicit" ? `${RATING_LABEL[need]}才有` : `${RATING_LABEL[need]}以上才有`}，或打開分級左邊的「不限制」。`
       ),
       el(
         "div",
