@@ -2959,7 +2959,7 @@ LoRA 觸發詞|LoRA trigger
 {0}以上才有，或打開分級左邊的「不限制」。|Appears at {0} and above, or turn on No limit next to the rating.
 色情才有，或打開分級左邊的「不限制」。|Appears only at Explicit, or turn on No limit next to the rating.
 一共 {0} 張搜得到的被擋住；色情才有，或打開分級左邊的「不限制」。|{0} matching cards are hidden; they appear only at Explicit, or turn on No limit next to the rating.
-{0} 件作品在{1}看不到|{0} works are hidden at {1}
+{0} 件作品在{1}看不到|{0} saved images are hidden at {1}
 種子固定 {0}|Seed fixed {0}
 尺寸 {0}×{1} 墨池沒有，照現在的 {2}|Mochi has no {0}×{1} size; using {2}
 {0} 張會一定進圖|{0} pinned cards

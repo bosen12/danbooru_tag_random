@@ -74,8 +74,8 @@ assert.equal(t('同格互斥（全部）'), 'Same slot (all)');
 assert.equal(t('你的 1 張・引擎補 1 張'), '1 pinned · 1 engine addition', 'A lone 1 takes a singular unit');
 assert.equal(t('認出 1 個字'), '1 tag found', 'Tags, characters, works and files read singular too');
 assert.equal(t('1 位角色'), '1 character');
-assert.equal(t('1 件作品在全年齡看不到'), '1 work is hidden at General', 'The verb after a lone 1 agrees');
-assert.equal(t('11 件作品在全年齡看不到'), '11 works are hidden at General');
+assert.equal(t('1 件作品在全年齡看不到'), '1 saved image is hidden at General', 'The verb after a lone 1 agrees');
+assert.equal(t('11 件作品在全年齡看不到'), '11 saved images are hidden at General');
 assert.equal(t('你的 11 張・引擎補 21 張'), '11 pinned · 21 engine additions');
 assert.equal(t('紅髮（red hair）・長相'), 'red hair · Appearance', 'The tag is not repeated after its English name');
 // 相關的牌：電腦版滑鼠提示多兩個方向的 %（2026-12-02）
