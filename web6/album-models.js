@@ -87,7 +87,8 @@ export function createModels(ctx) {
     return el(
       "section",
       { class: "model-section" },
-      el("h3", { class: "log-day-head" }, title, el("small", {}, note)),
+      // 標題和張數中間要有空白：flex 裡看不出來，讀屏才不會念成「Checkpoint16 items」。
+      el("h3", { class: "log-day-head" }, title, " ", el("small", {}, note)),
       el("div", { class: "model-grid", role: "list" }, list.map((m) => card(m, rating)))
     );
   }
@@ -111,7 +112,9 @@ export function createModels(ctx) {
       return { shown: 0 };
     }
     const out = [];
-    if (ckpts.length) out.push(section("底模", `${ckpts.length} 個`, ckpts, rating));
+    // 英文版「16 個」會翻成 16 items，跟下面 LoRA 的「19 models」不一樣：直接寫 models。
+    const ckptNote = english ? `${ckpts.length} ${ckpts.length === 1 ? "model" : "models"}` : `${ckpts.length} 個`;
+    if (ckpts.length) out.push(section("底模", ckptNote, ckpts, rating));
     if (loras.length) out.push(section("LoRA", `${loras.length} 個・一張圖掛幾個就各算一次`, loras, rating));
     if (!out.length) out.push(el("p", { class: "album-empty" }, `找不到「${query}」`));
     container.replaceChildren(...out);

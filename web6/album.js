@@ -182,7 +182,7 @@ function recipeFan(w, kind) {
     "span",
     { class: `album-fan is-${kind}`, style: `--n:${n}`, "aria-hidden": "true" },
     cards,
-    extra > 0 ? el("span", { class: "album-fan-more", title: `還有 ${extra} 張牌` }, `＋${extra}`) : null
+    extra > 0 ? el("span", { class: "album-fan-more", title: `還有 ${extra} 張牌` }, `${english ? "+" : "＋"}${extra}`) : null
   );
 }
 
@@ -704,7 +704,7 @@ function render({ deal = false } = {}) {
         return el(
           "section",
           { class: "album-group", dataset: { rest: g.rest ? "true" : "false" } },
-          el("h3", { class: "log-day-head" }, g.label, el("small", {}, `${g.items.length} 件`)),
+          el("h3", { class: "log-day-head" }, g.label, " ", el("small", {}, `${g.items.length} 件`)),
           el("div", { class: "album-grid-in", role: "list" }, ts)
         );
       })
