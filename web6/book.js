@@ -1343,17 +1343,17 @@ function paintCell(cell, card, rank) {
   if (card.suit === "custom" && blocked(card, seeRating())) setCardFlag(cell.querySelector(".card"), { kind: "ban", text: "分級擋掉" });
   paintCustom(cell, card.tag);
   const [w, fav, drop] = warOf(card.tag);
-  const addedNote = card.added ? `，${card.added} 加入` : "";
+  const addedNote = card.added ? `，${dayOf(card.added)} 加入` : "";
   cell
     .querySelector(".card")
     .setAttribute(
       "aria-description",
       isWar()
-        ? `印過 ${w} 張，收藏 ${fav} 張、撤下 ${drop} 張${rank ? `，第 ${rank} 名` : ""}${addedNote}`
+        ? `印過 ${fmt(w)} 張，收藏 ${fmt(fav)} 張、撤下 ${fmt(drop)} 張${rank ? `，第 ${fmt(rank)} 名` : ""}${addedNote}`
         : c
-          ? `用過 ${c} 次${rank ? `，第 ${rank} 名` : ""}${addedNote}`
+          ? `用過 ${fmt(c)} 次${rank ? `，第 ${fmt(rank)} 名` : ""}${addedNote}`
           : card.added
-            ? `還沒用過，${card.added} 加入`
+            ? `還沒用過，${dayOf(card.added)} 加入`
             : "還沒用過"
     );
 }
@@ -2385,7 +2385,7 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
     "dl",
     { class: "book-stats" },
     el("dt", {}, "名次"),
-    el("dd", {}, c ? `全部第 ${all} 名・${CARD_SUIT_INFO[card.suit].zh}第 ${inSuit} 名` : "還沒上榜"),
+    el("dd", {}, c ? `全部第 ${fmt(all)} 名・${CARD_SUIT_INFO[card.suit].zh}第 ${fmt(inSuit)} 名` : "還沒上榜"),
     el("dt", {}, "你親手放"),
     el("dd", {}, `${mine} 次`),
     el("dt", {}, "引擎補的"),
