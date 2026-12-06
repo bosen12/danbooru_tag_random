@@ -41,11 +41,13 @@ export function createModels(ctx) {
     const art = best
       ? el("span", { class: "model-art", style: best.width && best.height ? `aspect-ratio: ${best.width} / ${best.height}` : "" }, el("img", { src: viewSrc(best.image), alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.parentElement.replaceChildren(el("small", {}, "原圖不在了")) }))
       : el("span", { class: "model-art is-empty" }, el("small", {}, m.best ? "代表作在這一級分級看不到" : "還沒有印好的"));
+    // 數字和單位放在同一格：英文的單數要自己判斷（1 image），也要有千分位。
+    const imgs = (n) => (english ? `${n.toLocaleString(dateLocale)} ${n === 1 ? "image" : "images"}` : `${n.toLocaleString(dateLocale)} 張`);
     const facts = [
-      ["印好", english ? `${m.n} images` : `${m.n} 張`],
+      ["印好", imgs(m.n)],
       ["收藏", `${pct(m.fav, m.n)}%`, m.fav ? "good" : ""],
       ["撤下", `${pct(m.discard, m.n)}%`, m.discard ? "bad" : ""],
-      ["印壞", english ? `${m.failed} images` : `${m.failed} 張`, m.failed ? "bad" : ""],
+      ["印壞", imgs(m.failed), m.failed ? "bad" : ""],
       ["平均畫", m.drawMs ? secs(m.drawMs) : "—"],
       ["最近", ago(m.last)],
     ];
