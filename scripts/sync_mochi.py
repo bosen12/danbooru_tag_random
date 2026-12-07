@@ -36,7 +36,7 @@ SCRIPT_FILES = [
     "fetch_upscale_model.py", "card_art.mjs", "card_jobs.json", "card-art-check.bat", "bake-cards-window.bat",
     "fetch-cards-window.bat", "upscale-model-check.bat", "fetch-upscale-window.bat", "pose-assets-check.bat",
     "fetch-pose-window.bat", "fetch_lora_manager.py", "lora-manager-check.bat", "fetch-lora-manager-window.bat",
-    "build_portable.py",
+    "build_portable.py", "build_desktop.py",
     # 「相關的牌」與 wiki 說明的重產腳本（related_from_dataset.py 用 fetch_related_tags.py 的共用函式）。
     "fetch_related_tags.py", "related_from_dataset.py", "fetch_tag_wiki.py",
     # 詞庫重做之後的兩步：卡冊的加入日（tag_dates.py：開源版只補新牌的日期，舊的不動）、
@@ -135,6 +135,8 @@ TEST_FILES = {
     "test_smoke.py": "test_mochi_smoke.py",
     "test_lexicon_rebuild.py": "test_lexicon_rebuild.py",
     "run.py": "run_mochi_tests.py",
+    "test_ink_intro_browser.mjs": "test_ink_intro_browser.mjs",
+    "test_build_desktop.py": "test_build_desktop.py",
 }
 # 開源版自己的檔：不覆蓋、也不當成「上游已刪」清掉。
 MOCHI_OWN = {"README.md", "CLAUDE.md", "start.bat", "start.sh", ".gitignore", ".gitattributes", "LICENSE"}
@@ -251,6 +253,9 @@ def plan() -> dict[str, Path]:
         files[rel] = ROOT / rel
     # 內建生圖引擎（engine_host.py 開的，engine/vendor 是 ComfyUI 的推論核心）：整個資料夾照搬。
     for rel in tracked("engine"):
+        files[rel] = ROOT / rel
+    # 桌面版的殼（Tauri）和安裝檔設定：整個資料夾照搬（target/、build.rs 複製出來的檔由 desktop/.gitignore 擋掉）。
+    for rel in tracked("desktop"):
         files[rel] = ROOT / rel
     for target, source in TEST_FILES.items():
         files["tests/" + target] = ROOT / "scripts" / source

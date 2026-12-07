@@ -15,6 +15,7 @@
 - 卡面／放大模型／姿勢參考／LoRA Manager 的腳本（`scripts/fetch_*.py`、`bake_card_art.py`、`card_jobs.json`、`*-check.bat`…）
 - `web/lora.js`、`web/lora.css`、`lora_scan.py`（LoRA／底模面板，所有版面共用）
 - `scripts/test_web6_i18n.mjs`
+- `desktop/`（桌面版的殼、安裝檔設定、更新）、`scripts/build_desktop.py` 和它的測試 `scripts/test_build_desktop.py`；開場 `web6/ink-intro.js` 和 `scripts/test_ink_intro_browser.mjs`
 - `mcp/`（給 AI 用的 MCP 伺服器，載入 `web/engine.js`、`web/trace-copy.js`、`web/card-art.js`、`web6/card-search.js`（字盒同一套搜尋）、`web6/t2s.js`）和它的測試 `scripts/test_mochi_mcp.mjs`
 - 詞庫的原料與重做腳本（`web/lexicon_parts/`、`merge_lexicon.py` 和它 import 的模組、`add_zh.py`、`characters.json`、`character_series.json`、`alt_names.json`…，清單在 `sync_mochi.py` 的 `LEXICON_FILES`）。詞庫腳本多讀一個新檔時，`LEXICON_FILES` 和 `scripts/test_lexicon_rebuild.py` 的清單都要補，不然開源版重做不出來
 
@@ -31,6 +32,8 @@ git diff                               # 看過再 commit、push
 - 開源版的 `tests/` 也是從這邊複製的（對照表在 `sync_mochi.py` 的 `TEST_FILES`，例如 `tests/test_engine_release.mjs` ← `scripts/test_mochi_engine.mjs`）：要改那邊的測試，改這邊的來源檔。
 - 開源版自己的檔不會被蓋：`README.md`（英文在上、中文在下）、`CLAUDE.md`、`start.bat`、`start.sh`、`.gitignore`、`.gitattributes`、`LICENSE`、`.github/`（CI）。功能改了、README 要跟著改的話，到那邊改。
 - **發新的卡面包**（`card-art-vN`）：`python scripts/pack_card_art.py 輸出資料夾 --previous 上一版的縮圖包.zip` 打出縮圖包、原圖包（v7 起；新使用者先抓縮圖就有圖），和只放新增、重畫那些卡的增量包 `card-art-update.zip`（v13 起；有上一版的人只抓這包）。打包前會掃空白的卡面（`scripts/scan_card_art.py`），有就不打包。兩個 repo 的 Release 都要發同樣三個檔，`scripts/fetch_card_art.py` 的 `PACK_VERSION`（完成標記照它命名，忘了換舊使用者會抓不到增量包）、`BASE`、`THUMBS`、`FULL`、`UPDATE`（`from` 寫上一版）跟著換（網址同步時 `REWRITES` 會換）。
+- **發桌面版安裝檔**：同步、commit 開源版之後，在開源版跑 `python scripts/build_desktop.py --version vN`（打包的是開源版 HEAD，要先 commit）。產出 `Mochi-vN-windows-setup.exe`、`.sig`、`latest.json`，三個都傳到開源版同一個 Release，那個 Release 要是 Latest：已裝的桌面版讀「最新版 Release 的 latest.json」決定要不要更新。卡面包的 Release 要用 `--latest=false` 發。更新簽章的私鑰在 `~/.tauri/mochi-updater.key`，弄丟就再也發不了已裝的人認得的更新。
+- **開場動畫**（`web6/ink-intro.js`）：網頁每次啟動伺服器後第一次打開播一次（伺服器的 `BOOT_ID` 放在 cookie）；桌面版每次開都播（啟動畫面 `desktop/splash` 用同一支，`build.rs` 編譯時複製過去）。自動化的瀏覽器預設不播，測試要看開場設 `localStorage mochi.intro.test=1`。
 - 只動到其他版面（web、web1～web5、web7、zipu、game）不用同步。
 - **開源版合併了外人的 PR**：同步之前先把那些改動搬回這邊，否則同步會蓋掉。`sync_mochi.py --check` 列出的檔如果不是這邊改的，就是還沒搬回來的。
 

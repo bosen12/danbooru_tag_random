@@ -271,6 +271,18 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == opening animation (web6, ink-intro.js) ==
+call node scripts	est_ink_intro_browser.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == desktop build (installer, updater config) ==
+call %PY% scripts	est_build_desktop.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == first-time setup (web6) ==
 call %PY% scripts\test_setup_tasks.py
 if errorlevel 1 (
