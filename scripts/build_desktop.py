@@ -58,9 +58,9 @@ def asset_name(tag: str) -> str:
     return f"Mochi-{tag}-windows-setup.exe"
 
 
-def latest_json(tag: str, signature: str, notes: str, when: dt.datetime | None = None) -> dict:
-    """已裝的墨池讀的更新清單（Tauri updater 的格式）。網址指向同一個 Release 上的安裝檔。"""
-    url = f"{GITHUB}/releases/download/{tag}/{asset_name(tag)}"
+def latest_json(tag: str, signature: str, notes: str, when: dt.datetime | None = None, base: str = "") -> dict:
+    """已裝的墨池讀的更新清單（Tauri updater 的格式）。網址指向同一個 Release 上的安裝檔（base：測試時換成本機）。"""
+    url = (base.rstrip("/") + "/" if base else f"{GITHUB}/releases/download/{tag}/") + asset_name(tag)
     entry = {"signature": signature.strip(), "url": url}
     return {
         "version": semver(tag),
@@ -95,10 +95,12 @@ def signing_env() -> dict | None:
     return None
 
 
-def tauri_build(desktop: Path, stage: Path, version: str, signed: dict | None) -> Path:
+def tauri_build(desktop: Path, stage: Path, version: str, signed: dict | None, allow_http: bool = False) -> Path:
     config = {"version": version, "bundle": {"resources": {stage.as_posix() + "/": "app/"}}}
     if signed is None:
         config["bundle"]["createUpdaterArtifacts"] = False
+    if allow_http:
+        config["plugins"] = {"updater": {"dangerousInsecureTransportProtocol": True}}
     env = {**os.environ, **(signed or {})}
     npx = shutil.which("npx") or shutil.which("npx.cmd")
     if not npx:
@@ -128,6 +130,9 @@ def main() -> int:
     ap.add_argument("--python", default=bp.PY_VERSION)
     ap.add_argument("--out", default="", help="放哪（預設：repo 旁邊的 mochi-desktop/）")
     ap.add_argument("--no-smoke", action="store_true", help="不開伺服器試跑")
+    # 只給測試更新流程用（本機開 http 伺服器放 latest.json 和安裝檔）：不要拿來發版
+    ap.add_argument("--test-allow-http", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--test-base-url", default="", help=argparse.SUPPRESS)
     args = ap.parse_args()
     repo = Path(args.repo).resolve()
     desktop = repo / "desktop"
@@ -144,7 +149,7 @@ def main() -> int:
         stage = Path(tmp) / "app"
         stage.mkdir()
         stage_app(repo, stage, args.python, not args.no_smoke)
-        built = tauri_build(desktop, stage, version, signed)
+        built = tauri_build(desktop, stage, version, signed, args.test_allow_http)
     setup = out / asset_name(tag)
     shutil.copy2(built, setup)
     bp.log(f"done  {setup}  {setup.stat().st_size / 1e6:.1f} MB  sha256 {sha256(setup)}")
@@ -154,7 +159,7 @@ def main() -> int:
             raise SystemExit(f"有金鑰卻沒有簽章檔 {sig}")
         shutil.copy2(sig, out / (setup.name + ".sig"))
         notes = args.notes or f"{GITHUB}/releases/tag/{tag}"
-        data = latest_json(tag, sig.read_text(encoding="utf-8"), notes)
+        data = latest_json(tag, sig.read_text(encoding="utf-8"), notes, base=args.test_base_url)
         (out / "latest.json").write_bytes((json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         bp.log(f"done  {out / 'latest.json'}（{version}）")
     return 0

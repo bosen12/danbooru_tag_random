@@ -165,8 +165,11 @@ fn spawn_server(root: &Path, port: u16) -> Result<Child, String> {
         .stderr(err)
         // 沒有視窗的主控台：它再開的子程式（烘卡面、下載）也跟著沒有視窗
         .creation_flags(CREATE_NO_WINDOW);
-    if std::env::var_os("HOST").is_none() {
-        cmd.env("HOST", "0.0.0.0"); // 跟 start-web6.bat 一樣（Tailscale 也連得到）
+    // 從資料夾跑（開發）：跟 start.bat 一樣聽 0.0.0.0（Tailscale、手機連得到）。
+    // 安裝版不設：伺服器預設只聽本機，第一次開不會跳 Windows 防火牆的詢問（壓在開場上）；
+    // 要讓手機連，在 app\config.json 設 server.host 或環境變數 HOST。
+    if std::env::var_os("HOST").is_none() && installed_root().is_none() {
+        cmd.env("HOST", "0.0.0.0");
     }
     let child = cmd.spawn().map_err(|e| format!("開不了伺服器（{exe}）：{e}"))?;
     tie_to_us(&child);
