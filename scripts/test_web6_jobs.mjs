@@ -9,7 +9,7 @@ const memory = new Map();
 globalThis.localStorage = {getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)};
 const store = await import('../web6/store.js');
 const {sanitizeSettings} = await import('../web/engine.js');
-const {toggleHeat,weightsForHeats} = await import('../web/heats.js');
+const {effectiveHeats} = await import('../web/draw-with-seed.js');
 const data = JSON.parse(src('web/lexicon.json'));
 const fnSource = (file,name) => { const s=src(file);const start=s.indexOf('function '+name+'('); const end=s.indexOf('\n}',start);return s.slice(start,end+2); };
 const {makeShelf} = await import('../web6/tab-sync.js');
@@ -28,7 +28,11 @@ test('server failure retry starts a new request',async()=>{const shot={positive:
 for(const file of ['web6/app.js','web6/fuse.js']) {
  test(file+' request uses saved sampling independent of panel',async()=>{const calls=await run('enqueue',{positive:'x',seed:1,sampling:{steps:19,cfg:4}},()=>response('x'),payload(file));assert.equal(JSON.parse(calls[0][1].body).steps,19);assert.equal(JSON.parse(calls[0][1].body).cfg,4);});
  test(file+' legacy sampling uses server defaults',async()=>{const calls=await run('enqueue',{positive:'x'},()=>response('x'),payload(file));assert.equal(JSON.parse(calls[0][1].body).steps,undefined);});
- test(file+' heat toggle sequence recomputes automatic weights',()=>{const ctx={settings:sanitizeSettings({heats:['tease']},data),data,picksKey:()=>'',groupPicksSync:null,workVersion:0,sanitizeSettings,toggleHeat,weightsForHeats,saveSettings(){},saveFuseSettings(){},renderOverreach(){},writeJ(){},FK:{},retrial(){},retrialPicked(){},retrialLater(){},renderAll(){},renderCase(){},renderRating(){},renderPool(){},renderRules(){},renderLibrary(){},renderGoBar(){},renderLibraryChrome(){},renderGoFloat(){},pool:new Set(),lex:{},lib:{byTag:new Map()},hand:{update(){}},refreshStamps(){},syncPoolFlags(){}};const change=evaluate(file,'setSettings',ctx);for(const heat of ['flash','tease','sex','mixed']){const next=toggleHeat(ctx.settings.heats,heat);change({heats:next});assert.deepEqual(JSON.parse(JSON.stringify(ctx.settings.weights)),weightsForHeats(next,data.heatWeights));}});
+ test(file+' heat cell changes reach the next draw',()=>{const ctx={settings:sanitizeSettings({heats:['tease']},data),data,picksKey:()=>'',groupPicksSync:null,refreshRelated(){},rulesHeat:null,workVersion:0,sanitizeSettings,saveSettings(){},saveFuseSettings(){},renderOverreach(){},writeJ(){},FK:{},retrial(){},retrialPicked(){},retrialLater(){},renderAll(){},renderCase(){},renderRating(){},renderPool(){},renderRules(){},renderLibrary(){},renderGoBar(){},renderLibraryChrome(){},renderGoFloat(){},pool:new Set(),lex:{},lib:{byTag:new Map()},hand:{update(){}},refreshStamps(){},syncPoolFlags(){}};const change=evaluate(file,'setSettings',ctx);for (const heat of ['activity','tease']) {
+   const offGroups = ['activity','tease','flash','sex'].filter(h => h !== heat).map(h => 'pose:' + h);
+   change({offGroups});
+   assert.deepEqual(effectiveHeats(ctx.settings), [heat]);
+ }});
 }
 // 撤下排隊中的成品（app.js 的 removeShot）：正在畫的是 current、還沒送出去的是 queued，拿掉的不會再送。
 test('generator.holds tells current from queued, and a dropped shot is never sent',async()=>{let release;const held=new Promise(r=>release=r);let idle;const ended=new Promise(r=>idle=r);const bodies=[];globalThis.fetch=async(u,o)=>{if(o&&o.body)bodies.push(JSON.parse(o.body).seed);if(bodies.length===1)await held;return response('j'+bodies.length);};const gen=createGenerator({payload:()=>({}),update(){},idle});const a={id:'a',positive:'x',seed:1},b={id:'b',positive:'x',seed:2},c={id:'c',positive:'x',seed:3};gen.enqueue(a);gen.enqueue(b);gen.enqueue(c);await new Promise(r=>setTimeout(r,0));assert.equal(gen.holds(a),'current');assert.equal(gen.holds(b),'queued');assert.equal(gen.holds({id:'z'}),null);gen.drop(new Set(['b']));assert.equal(gen.holds(b),null);release();await ended;assert.deepEqual(bodies,[1,3]);});
@@ -44,6 +48,27 @@ const liveStream = (job) => {
   };
 };
 const tick = () => new Promise((r) => setTimeout(r, 5));
+test('SSE keepalive renews the idle timeout without changing the replay offset', async (t) => {
+  const timer = globalThis.setTimeout;
+  let renewals = 0;
+  t.mock.method(globalThis, 'setTimeout', (fn, delay, ...args) => {
+    if (delay === 90000) renewals++;
+    return timer(fn, delay, ...args);
+  });
+  const body = new ReadableStream({
+    start(ctrl) {
+      ctrl.enqueue(new TextEncoder().encode(': keepalive\n\n'));
+      ctrl.close();
+    }
+  });
+  const shot = { positive: 'still life' };
+  const calls = await run('enqueue', shot, (u,o,n) => n === 1
+    ? new Response(body, { headers: { 'X-Gen-Job': 'slow' } })
+    : response('slow'));
+  assert.equal(renewals, 4); // 兩次連線開啟，外加心跳與成品各一塊。
+  assert.equal(calls[1][0], '/api/gen/attach?job=slow&since=0');
+  assert.equal(shot.status, 'done');
+});
 test('back-to-back shots: the next one is sent as soon as the current one is queued in ComfyUI, results stay in order', async () => {
   const streams = [];
   const posts = [];
@@ -117,8 +142,36 @@ test('fuse keeps waiting prints and marks them to re-enqueue',()=>{let saved;con
 test('draw-only shots are not kept after a reload (old saves included)',()=>{store.saveShots([{id:'drawonly',status:'drawn',positive:'x'},{id:'printed',status:'done',positive:'y'}]);const ids=store.loadShots().map(s=>s.id);assert.ok(ids.includes('printed'));assert.ok(!ids.includes('drawonly'));localStorage.setItem('mochi.shots.v1',JSON.stringify([{id:'old-drawn',status:'drawn'},{id:'old-done',status:'done'}]));assert.deepEqual(store.loadShots().map(s=>s.id),['old-done']);});
 test('shot persistence includes sampling and active hires sampling',()=>{store.saveShots([{id:'s',sampling:{steps:19,cfg:4},hi:{job:'h',status:'running',mode:'deep',scale:2,sampling:{steps:23,cfg:5,denoise:.3}}}]);const saved=store.loadShots()[0];assert.deepEqual(saved.sampling,{steps:19,cfg:4});assert.deepEqual(saved.hiresJob.sampling,{steps:23,cfg:5,denoise:.3});});
 
-test('mochi makeShot snapshots sampling at creation',()=>{let panel={steps:17,cfg:3};const ctx={SECTION_ORDER:[],lib:{byTag:new Map()},currentTriggerText:()=>'',weightPositive:(p)=>p,insertTriggerAfterCast:s=>s,currentLorasPayload:()=>[],currentCkpt:()=>'',currentWorkflowId:()=>'',currentSampling:()=>({...panel}),currentPose:()=>null,shotSeq:1,settings:{}};const make=evaluate('web6/app.js','makeShot',ctx);const shot=make({positive:'x',sections:{}},1,new Set());panel={steps:70,cfg:9};assert.deepEqual(JSON.parse(JSON.stringify(shot.sampling)),{steps:17,cfg:3});});
-test('fuse print creation persists frozen sampling',()=>{let panel={steps:17,cfg:3};let saved;const node={scrollTo(){}};const ctx={ensurePicked(){},committedTrial:()=>ctx.trials[ctx.picked]||null,printForTrial:()=>null,recordUses(){},tagsOfPositive:()=>[],lib:{byTag:new Map()},trials:[{positive:'x',mine:[],letter:'A'}],picked:0,sigOf:()=>'',printFor:()=>null,comfyOk:true,printSeedOf:()=>1,isFixedSeed:()=>false,trialPositive:(t)=>t.positive,insertTriggerAfterCast:s=>s,currentTriggerText:()=>'',settings:{},currentLorasPayload:()=>[],currentCkpt:()=>'',currentWorkflowId:()=>'',currentSampling:()=>({...panel}),currentPose:()=>null,bed:{pins:[],carried:{}},seeds:[],prints:[],PRINT_MAX:80,renderLine(){},generator:{enqueue(){}},savePrints(){},$:()=>node,reduced:()=>true,renderPreview(){},renderTrials(){},renderPrintBar(){},rollPress(){},sfx:{roll(){}},haptic(){},announce(){}};evaluate('web6/fuse.js','printNow',ctx)();panel={steps:70,cfg:9};evaluate('web6/fuse.js','savePrints',Object.assign(ctx,{writeJ:(k,v)=>saved=v,FK:{prints:'p'},S:store}))();assert.deepEqual(JSON.parse(JSON.stringify(saved[0].sampling)),{steps:17,cfg:3});const loaded=evaluate('web6/fuse.js','loadPrints',Object.assign(ctx,{readJ:()=>saved.map(p=>({...p,status:'done'}))}))();assert.deepEqual(JSON.parse(JSON.stringify(loaded[0].sampling)),{steps:17,cfg:3});});
+test('mochi makeShot snapshots sampling at creation',()=>{let panel={steps:17,cfg:3};const ctx={SECTION_ORDER:[],maxShownHeat:()=>null,lib:{byTag:new Map()},currentTriggerText:()=>'',weightPositive:(p)=>p,insertTriggerAfterCast:s=>s,currentLorasPayload:()=>[],currentCkpt:()=>'',currentWorkflowId:()=>'',currentSampling:()=>({...panel}),currentPose:()=>null,shotSeq:1,settings:{}};const make=evaluate('web6/app.js','makeShot',ctx);const shot=make({positive:'x',sections:{}},1,new Set());panel={steps:70,cfg:9};assert.deepEqual(JSON.parse(JSON.stringify(shot.sampling)),{steps:17,cfg:3});});
+test('fuse retains a new print beside an active job and reloads its frozen sampling', () => {
+  let panel = {steps: 17, cfg: 3};
+  let saved = [];
+  const old = {id: 'earlier', status: 'queued', positive: 'teacup', reserved: 'original-job'};
+  const ctx = {
+    ensurePicked(){}, committedTrial: () => ({positive: 'x', mine: [], letter: 'A'}),
+    printForTrial: () => null, recordUses(){}, tagsOfPositive: () => [],
+    lib: {byTag: new Map()}, picked: 0, sigOf: () => '', comfyOk: true,
+    printSeedOf: () => 1, isFixedSeed: () => false, trialPositive: t => t.positive,
+    trialHeat: () => null, settings: {}, currentLorasPayload: () => [],
+    currentCkpt: () => '', currentWorkflowId: () => '', currentSampling: () => ({...panel}),
+    currentPose: () => null, bed: {pins: [], carried: {}}, seeds: [], prints: [old],
+    PRINT_MAX: 1, hiresBusy: () => false, renderLine(){},
+    generator: {enqueue(p){ p.status = 'queued'; }}, savePrints(){},
+    $: () => ({scrollTo(){}}), reduced: () => true, renderPreview(){}, renderTrials(){},
+    renderPrintBar(){}, rollPress(){}, sfx: {roll(){}}, haptic(){}, announce(){},
+    FK: {prints: 'p'}, S: store, readJ: () => saved, writeJ: (_, v) => { saved = v; },
+  };
+  ctx.printShelf = makeShelf({read: () => saved, write: v => { saved = v; },
+    max: 1, when: () => 0, protect: p => p.waiting});
+  evaluate('web6/fuse.js', 'printNow', ctx)();
+  assert.equal(ctx.prints.length, 2);
+  panel = {steps: 70, cfg: 9};
+  evaluate('web6/fuse.js', 'savePrints', ctx)();
+  assert.equal(saved[1].reserved, 'original-job');
+  const loaded = evaluate('web6/fuse.js', 'loadPrints', ctx)();
+  assert.deepEqual(JSON.parse(JSON.stringify(loaded[0].sampling)), {steps: 17, cfg: 3});
+  assert.equal(loaded[1].id, old.id);
+});
 test('queued hires task captures mode sampling before request and persists it',async()=>{let panel={steps:22,cfg:5,denoise:.3};const hires=await moduleOf('web6/hires.js',`const el=()=>{}; const currentHiresSampling=()=>globalThis.hiresPanel(); const createGenerator=h=>globalThis.hiresGenerator(h);\n`);globalThis.hiresPanel=()=>({...panel});let genHooks,queued;globalThis.hiresGenerator=h=>{genHooks=h;return{enqueue:t=>queued=t};};const runner=hires.createHires({update(){}});const target={positive:'x',image:'/base',width:1024,height:1024};runner.start(target,'deep',2);panel={steps:77,cfg:14,denoise:.9};assert.deepEqual(genHooks.payload(queued).hires,{mode:'deep',scale:2,image:'/base',steps:22,cfg:5,denoise:.3});queued.job='h';genHooks.update(queued);assert.deepEqual(store.hiresJobOf(target).sampling,{steps:22,cfg:5,denoise:.3});});
 
 test('mochi same-seed reprint posts a fresh job with frozen sampling',async()=>{let fresh;const node={getBoundingClientRect:()=>({top:0})};const ctx={noteUses(){},shotSeq:2,shots:[],shotNode:()=>node,flip:(n,f)=>f(),wallFlip:f=>f(),$:()=>({prepend(){}}),enter(){},innerHeight:800,trimWall(){},S:{saveShots(){}},generator:{enqueue:s=>fresh=s},renderGoBar(){}};evaluate('web6/app.js','reprint',ctx)({id:'old',status:'done',job:'oldjob',positive:'x',seed:42,sampling:{steps:19,cfg:4}});const calls=await run('enqueue',fresh,()=>response('new'),payload('web6/app.js'));assert.equal(calls[0][0],'/api/gen');const body=JSON.parse(calls[0][1].body);assert.equal(body.seed,42);assert.equal(body.steps,19);});
@@ -149,8 +202,16 @@ runner.startFace(t,{stack:false});assert.equal(genHooks.payload(queued).hires.im
 runner.startFace(t,{stack:true});finish('/r2');assert.equal(runner.undoFace(t),true);assert.equal(t.image,'/r1');assert.equal(hires.faceDepth(t),1);assert.equal(runner.undoFace(t),true);assert.equal(t.image,'/a');assert.equal(t.face,null);assert.equal(t.baseImage,null);
 const old={positive:'x',image:'/fixed',baseImage:'/orig',width:832,height:1216,face:{from:'/orig',seed:1}};assert.equal(hires.faceDepth(old),1,'old saves count as one layer');runner.startFace(old,{stack:true});assert.equal(genHooks.payload(queued).hires.image,'/fixed');finish('/f4');assert.deepEqual(old.face.history,['/orig','/fixed']);
 const r={positive:'x',image:'/x2',width:8,height:8,face:{from:'/x0',history:['/x0','/x1']}};assert.equal(runner.resume(r,{job:'j',mode:'face',scale:1,from:'/x2',stack:true}),true);finish('/x3');assert.deepEqual(r.face.history,['/x0','/x1','/x2'],'a resumed stack job keeps the layers below it');});
-test('general rating with the untouched mixed default draws activity; a picked heat or other ratings are kept',async()=>{const m=await import('../web/draw-with-seed.js');assert.deepEqual(m.effectiveHeats({rating:'general',heats:['tease','flash','sex']}),['activity']);assert.deepEqual(m.effectiveHeats({rating:'sensitive',heats:['tease','flash','sex']}),['tease','flash','sex']);assert.deepEqual(m.effectiveHeats({rating:'general',heats:['tease']}),['tease']);const s={rating:'general',heats:['tease','flash','sex'],heatPreset:'mixed',weights:{tease:1}};const e=m.withEffectiveHeats(s);assert.deepEqual(e.heats,['activity']);assert.equal(e.weights.activity,1);assert.equal(m.withEffectiveHeats({rating:'explicit',heats:['sex']}).heats[0],'sex');});
-test('favorite characters: list storage, only-favorites draws stay inside the list, empty list draws like before',async()=>{memory.delete('mochi.fav.chars.v1');globalThis.addEventListener??=()=>{};globalThis.__createSyncedList=(await import('../web6/synced-list.js')).createSyncedList;const fc=await moduleOf('web6/fav-chars.js','const createSyncedList=globalThis.__createSyncedList; const el=()=>({}); const openSheet=()=>({}); const cardNode=()=>({}); const cardMatches=()=>true; const DUR={}; const CURVE={}; const css=()=>""; const reducedMotion=()=>true;\n');const {favChars,withFavChars}=fc;assert.equal(favChars.toggle('yor briar'),true);favChars.add('kujo jolyne');assert.deepEqual(favChars.list(),['kujo jolyne','yor briar'],'newest first');assert.deepEqual(JSON.parse(memory.get('mochi.fav.chars.v1')),['kujo jolyne','yor briar']);assert.equal(withFavChars({characterFavOnly:false}).characterFavorites,undefined);assert.deepEqual(withFavChars({characterFavOnly:true}).characterFavorites,['kujo jolyne','yor briar']);
+test('shared draw hook uses enabled heat cells within the rating and preserves settings', async () => {
+  const { effectiveHeats, withEffectiveHeats } = await import('../web/draw-with-seed.js');
+  const heats = ['activity', 'tease', 'flash', 'sex'];
+  for (const rating of ['general', 'sensitive', 'explicit']) {
+    const settings = sanitizeSettings({ rating, heats }, data);
+    assert.deepEqual(effectiveHeats(settings), rating === 'general' ? ['activity', 'tease'] : heats);
+    assert.equal(withEffectiveHeats(settings), settings);
+  }
+});
+test('favorite characters: list storage, only-favorites draws stay inside the list, empty list draws like before',async()=>{memory.delete('mochi.fav.chars.v1');globalThis.addEventListener??=()=>{};globalThis.__createSyncedList=(await import('../web6/synced-list.js')).createSyncedList;const fc=await moduleOf('web6/fav-chars.js','const characterGroupsOf=()=>null, cachedGroups=()=>[]; const createSyncedList=globalThis.__createSyncedList; const el=()=>({}); const openSheet=()=>({}); const cardNode=()=>({}); const cardMatches=()=>true; const DUR={}; const CURVE={}; const css=()=>""; const reducedMotion=()=>true;\n');const {favChars,withFavChars}=fc;assert.equal(favChars.toggle('yor briar'),true);favChars.add('kujo jolyne');assert.deepEqual(favChars.list(),['kujo jolyne','yor briar'],'newest first');assert.deepEqual(JSON.parse(memory.get('mochi.fav.chars.v1')),['kujo jolyne','yor briar']);assert.equal(withFavChars({characterFavOnly:false}).characterFavorites,undefined);assert.deepEqual(withFavChars({characterFavOnly:true}).characterFavorites,['kujo jolyne','yor briar']);
 const {indexLexicon,drawOne,defaultSettings,mulberry32}=await import('../web/engine.js');const lex=indexLexicon(data);const chars=new Set((lex.byGroup.get('subject:character')||[]).map(i=>i.tag));const favs=['yor briar','kujo jolyne','kishibe rohan'];const base={...sanitizeSettings({...defaultSettings(data),drawCharacter:true,girl:true,boy:false,rating:'general'},data)};const drawn=(s)=>{const got=new Set();for(let i=0;i<80;i++){const o=drawOne(lex,s,new Set(),new Set(),mulberry32(7000+i),7000+i);for(const t of o.positive.split(', '))if(chars.has(t))got.add(t);}return got;};const only=drawn(sanitizeSettings({...base,characterFavOnly:true,characterFavorites:favs},data));assert.ok(only.size>0,'favorites are drawn');assert.ok([...only].every(t=>favs.includes(t)),'only from the list: '+[...only]);assert.ok(!only.has('kishibe rohan'),'girls only: male favorites stay out');assert.ok(drawn(sanitizeSettings({...base,characterFavOnly:true,characterFavorites:[]},data)).size>5,'empty list = like before');favChars.remove('yor briar');favChars.remove('kujo jolyne');});
 test('renamed tags: stored old names switch to the new ones once, lexicon and page tables agree, prompt strings stay',async()=>{const m=await import('../web6/tag-renames.js');assert.deepEqual(Object.entries(m.TAG_RENAMES).sort(),Object.entries(data.renamed||{}).sort(),'web6/tag-renames.js must match lexicon.json renamed');const mem=new Map([['mochi.fav.chars.v1',JSON.stringify(['aizawa shota','yor briar'])],['mochi.hand.v1',JSON.stringify({tags:['missing legwear'],weights:{'missing legwear':1.2}})],['mochi.shots.v1',JSON.stringify([{positive:'1girl, missing legwear, solo',mine:['missing legwear']}])],['other.key',JSON.stringify(['missing legwear'])]]);const st={get length(){return mem.size;},key:i=>[...mem.keys()][i]??null,getItem:k=>mem.has(k)?mem.get(k):null,setItem:(k,v)=>mem.set(k,String(v))};assert.equal(m.migrateRenamedTags(st),3);assert.deepEqual(JSON.parse(mem.get('mochi.fav.chars.v1')),['eraser head (boku no hero academia)','yor briar']);assert.deepEqual(JSON.parse(mem.get('mochi.hand.v1')),{tags:['no legwear'],weights:{'no legwear':1.2}});const shots=JSON.parse(mem.get('mochi.shots.v1'));assert.equal(shots[0].positive,'1girl, missing legwear, solo','what was sent stays as sent');assert.deepEqual(shots[0].mine,['no legwear']);assert.deepEqual(JSON.parse(mem.get('other.key')),['missing legwear'],'only mochi.* keys');mem.set('mochi.fav.chars.v1',JSON.stringify(['aizawa shota']));assert.equal(m.migrateRenamedTags(st),0,'runs once');for(const f of ['app','fuse','book','album']){const s=src('web6/'+f+'.js');assert.equal(s.match(/^import .*$/m)[0],'import "./tag-renames.js";',f+'.js must import tag-renames.js first');}});
 
