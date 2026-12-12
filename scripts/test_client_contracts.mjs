@@ -2596,8 +2596,13 @@ const ALBUM_FIXTURE = [
             const g = readFileSync(join(ROOT, d, "album-groups.js"), "utf8");
             return a.includes("groupWorks(shown,") && a.includes("function similarBox(w, sheetOf)") && g.includes("export function similarWorks(") && g.includes('["place", "場景"]');
           }));
+      const achievementStyles = ["web6", "web7"].map((d) =>
+        readFileSync(join(ROOT, d, "book.css"), "utf8").replaceAll("\r\n", "\n")
+          .match(/\.book-suits \.suit-tab b \{[^}]*\}\s*\.book-suits \.suit-tab b::after \{[\s\S]*?\.ach-progress \.ach-bar i \{[^}]*\}/)?.[0]
+      );
       ok("成就與收集進度：卡冊標題旁「成就 N / M」打開成就牆（每個花色點亮進度、分級成就、解鎖日期），花色圖章外圈一圈點亮進度；新解鎖跳提示、第一次只說總數；只看不擋（web6、web7）",
-        readFileSync(join(ROOT, "web6/book.css"), "utf8") === readFileSync(join(ROOT, "web7/book.css"), "utf8") &&
+        achievementStyles[0]?.includes("var(--lit") && achievementStyles[0].includes(".ach-wall") &&
+          achievementStyles[0] === achievementStyles[1] &&
           ["web6", "web7"].every((d) => readFileSync(join(ROOT, d, "book.html"), "utf8").includes('id="book-ach"')) &&
           ["web6", "web7"].every((d) => {
             const b = readFileSync(join(ROOT, d, "book.js"), "utf8");
