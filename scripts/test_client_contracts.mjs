@@ -2660,10 +2660,10 @@ const ALBUM_FIXTURE = [
         ["web6", "web7"].every((d) => {
           const js = readFileSync(join(ROOT, d, "book.js"), "utf8");
           const cssText = readFileSync(join(ROOT, d, "book.css"), "utf8");
-          return js.includes('attachPeek($("book-grid"), ".card[data-tag]", peekInfo)') && !/data-unused="true"\][^{]*\.card\s*\{[^}]*filter/.test(cssText);
+          return js.includes('attachPeek($("book-grid"), ".card[data-tag]", peekInfo' + (d === "web6" ? ", 350)" : ")")) && !/data-unused="true"\][^{]*\.card\s*\{[^}]*filter/.test(cssText);
         }));
       ok("卡冊：多到少／少到多、換排序時牌從舊位置滑過去（FLIP）、別的分頁抽完牌會跟著更新",
-        book6.includes('ui.order === "desc"') && book6.includes("translate(${dx}px, ${dy}px)") && book6.includes('addEventListener("storage"'));
+        book6.includes('ui.order === "desc"') && book6.includes("filterCard(cell, was, r,") && readFileSync(join(ROOT, "web6/motion.js"), "utf8").includes("translate: `${dx}px ${dy}px`") && book6.includes('addEventListener("storage"'));
       ok("手機：字盒是挑牌抽屜（收著只剩標題列；打開是字盒本身固定在底部，返回手勢、Esc、握把下拉、完成都會收）",
         ["web6", "web7"].every((d) => {
           const js = readFileSync(join(ROOT, d, "app.js"), "utf8");
