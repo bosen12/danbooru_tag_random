@@ -1784,7 +1784,7 @@ const ALBUM_FIXTURE = [
     }
     // 2026-09-30：托盤收成中間的小膠囊時，右下角的廢字簍跟它碰不到，不必讓（以前照讓，浮在內容中間）；
     // 左下的「卡池」跟膠囊會撞，一律讓。托盤打開（佔滿底邊）時兩個都讓。
-    ok("窄螢幕角落的「卡池」標籤一律讓到托盤上面、廢字簍在托盤打開時讓；寬螢幕托盤兩旁留位置；提示浮在托盤上面", css6.includes('.pool-pill,\n  body[data-fav-hand-open="true"] .trash {\n    translate: 0 calc(-1 * var(--fav-h, 0px));') && css6.includes("width: min(calc(100vw - 200px)") && hand6.includes("vw >= 1100 ? 200 : 20") && css6.includes("body .toast {\n  bottom: calc(var(--fav-h, 0px)") && hand6.includes("Math.ceil(innerHeight - r.top) + 12"));
+    ok("窄螢幕角落的「卡池」標籤一律讓到托盤上面、廢字簍在托盤打開時讓；寬螢幕托盤兩旁留位置；提示浮在托盤上面", css6.includes('.pool-pill,\n  body[data-fav-hand-open="true"] .trash {\n    translate: 0 calc(-1 * var(--fav-h, 0px));') && css6.includes("width: min(var(--tray-room, calc(100vw - 200px))") && hand6.includes("vw >= 1100 ? 200 : 20") && css6.includes("body .toast {\n  bottom: calc(var(--fav-h, 0px)") && hand6.includes("Math.ceil(innerHeight - r.top) + 12"));
     ok("疊印台字盒：在池又在手牌的牌，「手」排在「在池」下面", css6.includes('.case-grid .card[data-state="pinned"][data-in-hand="true"]::before {\n  top: 22px;'));
     ok("從托盤拿掉一張：提示帶「復原」，放回原位（挑牌模式不問）", hand6.includes("if (!quiet && !editing)") && hand6.includes("for (const id of had) groups.add(id, tag);") && hand6.includes("restore(tag, was);") && hand6.includes("function restore(tag, at)") && fuse6.includes('onRemoved: (t, undo) => toast(') && app6.includes('onRemoved: (t, undo) => toast('));
     ok("墨池：合成池捲出畫面時，牌往合成池的方向收進去＋「看合成池」，不飛出螢幕", app6.includes("function tuckAway(tag, from, dir)") && app6.includes("return from ? tuckAway(tag, from, to.top < 0 ? -1 : 1) : undefined;") && app6.includes('label: "看合成池"'));
@@ -2401,7 +2401,7 @@ const ALBUM_FIXTURE = [
               album.includes('S.handOffPool(tags, "album", ') && album.includes("再按一次：連存的圖一起刪") && album.includes("const visible = (w) =>");
           }));
       ok("貼上提示詞變成牌：詞庫有的變牌、詞庫沒有的只列出來（不另外記）、禁用字不收；墨池（貼上鈕、Ctrl+V）、疊印台、卡盒都從牌組面板進得去（web6、web7）",
-        readFileSync(join(ROOT, "web6/paste-prompt.js"), "utf8") === readFileSync(join(ROOT, "web7/paste-prompt.js"), "utf8") &&
+        ["paste-prompt.js", "english-names.js"].every((f) => readFileSync(join(ROOT, "web6", f), "utf8") === readFileSync(join(ROOT, "web7", f), "utf8")) &&
           readFileSync(join(ROOT, "web6/paste-prompt.js"), "utf8").includes("export function parsePrompt(") &&
           readFileSync(join(ROOT, "web6/paste-prompt.js"), "utf8").includes('group("不收（禁用的字）"') &&
           !readFileSync(join(ROOT, "web6/paste-prompt.js"), "utf8").includes("/api/") &&
@@ -2427,7 +2427,7 @@ const ALBUM_FIXTURE = [
         ["web6", "web7"].every((d) => {
           const app = readFileSync(join(ROOT, d, "app.js"), "utf8");
           const cssText = readFileSync(join(ROOT, d, "styles.css"), "utf8");
-          return app.includes("(shots.length > 0 || pool.size > 0 || pickerMQ.matches)") && app.includes('const main = bar.querySelector(".btn-primary");') &&
+          return app.includes("(shots.length > 0 || pool.size > 0 || pickerMQ.matches") && app.includes('const main = bar.querySelector(".btn-primary");') &&
             cssText.includes("廢字簍跟著浮動抽牌列出現") && /@media \(max-width: 24rem\) \{\s*\.mast-controls \{\s*flex-wrap: nowrap;/.test(cssText);
         }));
       ok("快捷鍵說明：四個房間都掛（頂欄 ?、按 ? 打開，打字時不觸發），照房間列出能用的鍵；手機不出現那顆鈕（web6、web7）",
@@ -2509,10 +2509,10 @@ const ALBUM_FIXTURE = [
     // 卡片群組（group-picks.js）：「更多規則」收著就幫忙打開，亮出每段張數那一列（旁邊的疊牌圖示）。
     // 導覽先看目標在不在才進這一步，所以收著時先拿「更多規則」本身當目標，打開之後才換成那一列。
     enter: () => {
-      const more = $("#rules .more-rules");
-      if (more && !more.open) more.open = true;
+      const more = $("#more-rules-btn");
+      if (more?.getAttribute("aria-expanded") === "false") more.click();
     },
-    target: () => ($("#rules .more-rules")?.open && $("#rules .gp-pill")?.closest(".rule-row")) || $("#rules .more-rules"),
+    target: () => ($("#more-rules-btn")?.getAttribute("aria-expanded") === "true" && $("#rules .gp-pill")?.closest(".rule-row")) || $("#more-rules-btn"),
     title: "群組：指定從哪幾組抽",
     text: "「更多規則」裡，每段張數旁邊那顆疊牌圖示是群組。長相、服裝、姿勢、場景各自可以建好幾組牌（在卡冊上方的書架建）；勾了哪幾組，那一段就只從那幾組抽，可以選整組一起或混著抽。沒勾就照常隨機。姿勢的群組面板裡還能勾每個尺度格抽哪些小分類、每張抽幾張。",
   },

@@ -252,6 +252,13 @@ const tagsOf = (positive) => positive.split(",").map((s) => s.trim());
   };
   const zh = (tag) => byTag.get(tag)?.zh || tag;
   const opts = { lexTags, isCard: isCardTag, zh, banned: [] };
+  // 英文的另一種說法換成詞庫的那張，份量照帶；說法本身是禁用字的照樣擋。
+  const alias = parsePrompt("(silver_hair:1.2), twin tails, hand on hip, peace sign, grey hair", opts);
+  ok(
+    "貼上英文的另一種說法（silver_hair、twin tails、peace sign）：換成詞庫的那張、份量照帶",
+    alias.cards.map((c) => c.tag).join("|") === "grey hair|twintails|hand on own hip|v" && alias.unknown.length === 0 && alias.cards[0].w > 1,
+    JSON.stringify(alias),
+  );
   const sample = parsePrompt("1girl, oppai_loli, baby", opts);
   ok(
     "貼上 1girl, oppai_loli, baby：兩個封鎖字不收，1girl 仍是牌",

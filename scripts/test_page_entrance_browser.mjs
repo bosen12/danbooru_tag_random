@@ -27,6 +27,10 @@ async function install(page){
     localStorage.setItem('mochi.fuse.settings.v1',JSON.stringify({rating:'general',n:1}));
     localStorage.setItem('mochi.hand.v1',JSON.stringify(['1girl']));
     localStorage.setItem('mochi.fuse.hand.v1',JSON.stringify(['1girl']));
+    // 疊印台的四張試印每次開頁隨機抽：四張剛好一樣時會多一行「四張都一樣：…」、牌面也矮一點，兩次開頁的版面就差 35px。
+    // 這裡比的是版面，不是抽到什麼：亂數固定，每次開頁抽到同樣四張。
+    // 種子是 engine.js 的 randomSeed（crypto，一次拿一個 Uint32）。
+    {let k=0;const real=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=b=>b instanceof Uint32Array&&b.length===1?(b[0]=++k*7919,b):real(b);}
     // <head> 的開機腳本：詞庫 600ms 內沒讀完就不演進場（enterLate）。無頭 WebKit 在這台慢，常常超過 —— 只把那一次的期限放寬，
     // 量的是進場本身，不是開機速度（真的慢的時候不演，是設計）。
     {const st=window.setTimeout;let once=false;window.setTimeout=function(f,d,...a){if(!once&&d===600){once=true;d=8000;}return st.call(this,f,d,...a);};}
@@ -44,7 +48,8 @@ async function install(page){
 async function ready(page,fuse){await page.waitForFunction(fuse?()=>document.body?.classList.contains('fuse')&&document.querySelector('.fav-hand')&&document.querySelector('#trials')?.childElementCount===4&&[...document.querySelectorAll('#trials .trial')].every(t=>t.querySelector('[data-key]'))&&document.querySelector('#registers .register'):()=>document.body&&!document.body.classList.contains('fuse')&&document.querySelector('.fav-hand')&&document.querySelector('#lib-grid')?.childElementCount>0);}
 // 落定＝進場跑完，而且沒有任何動畫或過渡還在跑（手機的浮動抽牌列在進場結束後才滑出來，只等進場會量到它滑到一半）。
 async function settled(page){await page.waitForFunction(()=>!document.getAnimations().some(a=>a.id==='web6-page-enter'));await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(180);await page.waitForFunction(()=>!document.getAnimations().some(a=>a.playState==='running'&&!(a.effect?.getComputedTiming?.().iterations===Infinity)),null,{timeout:5000}).catch(()=>{});}
-async function geometry(page){return page.evaluate(()=>[...document.querySelectorAll('.mast,.library .panel-head,.case-head,#pool .panel-head,.plate-head,.pool-well,.register,.rules,.go-bar,.fav-hand,.go-float,.lib-grid > .card:nth-child(-n+18),.case-grid > .card:nth-child(-n+18)')].map(n=>{
+// 起手組每次開頁隨機換三組：說明字有的一行、有的兩行，手機寬度下整頁差一行高。量之前固定成一行，才是在比版面。
+async function geometry(page){await page.addStyleTag({content:'.starter-copy :is(small,strong){white-space:nowrap;overflow:hidden}'});return page.evaluate(()=>[...document.querySelectorAll('.mast,.library .panel-head,.case-head,#pool .panel-head,.plate-head,.pool-well,.register,.rules,.go-bar,.fav-hand,.go-float,.lib-grid > .card:nth-child(-n+18),.case-grid > .card:nth-child(-n+18)')].map(n=>{
   // 動畫收尾偶爾留下 1e-5px 等級的殘值（translate: -50% -2.4e-05px）：0.01px 以下當 0，不算幾何改變。
   const tidy=(v)=>String(v).replace(/-?\d+(\.\d+)?e-\d+px/g,'0px').replace(/ 0px$/,'').replace(/^0px$/,'none');
   const r=n.getBoundingClientRect(),s=getComputedStyle(n);return {id:n.id,className:n.className,rect:[r.x,r.y,r.width,r.height],opacity:s.opacity,translate:tidy(s.translate),scale:s.scale,transform:s.transform};
