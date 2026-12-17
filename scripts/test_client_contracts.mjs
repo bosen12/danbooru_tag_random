@@ -1777,7 +1777,7 @@ const ALBUM_FIXTURE = [
       const drag6 = readFileSync(join(ROOT, "web6/drag.js"), "utf8");
       const peek = readFileSync(join(ROOT, "web/card-peek.js"), "utf8");
       ok("拖曳：onDrop 拿得到放開的位置，回傳 false 影子彈回原位；onMove 每動一下都報", drag6.includes("onDrop(state.payload, zone.id, { x: state.px, y: state.py })") && drag6.includes("if (result === false) goHome(state);") && drag6.includes("if (onMove) onMove(state.over ? state.over.id : null, state.payload, x, y);"));
-      ok("托盤：拖著經過先空出插入的那一格，放在哪就插在哪（托盤上的牌＝換位置），滿了收不下", hand6.includes("function hover(x, tag)") && hand6.includes("function drop(tag, x)") && hand6.includes("function insertAt(tag, at)") && fuse6.includes("if (!hand.drop(p.tag, at?.x)) return false;") && app6.includes("if (!hand.drop(p.tag, at?.x)) return false;") && fuse6.includes('onMove: (zone, p, x) => hand?.hover(zone === "hand" ? x : null, p.tag)') && app6.includes('onMove: (zone, p, x) => hand?.hover(zone === "hand" ? x : null, p.tag)'));
+      ok("托盤：拖著經過先空出插入的那一格，放在哪就插在哪（托盤上的牌＝換位置），滿了收不下", hand6.includes("function hover(x, tag)") && hand6.includes("function drop(tag, x)") && hand6.includes("function insertAt(tag, at)") && fuse6.includes("if (!hand.drop(p.tag, at?.x)) return false;") && app6.includes("if (!hand.drop(p.tag, at?.x)) return false;") && fuse6.includes('onMove: (zone, p, x) => hand?.hover(zone === "hand" ? x : null, p.tag)') && /onMove: \(zone, p, x, y\) => \{\s*hand\?\.hover\(zone === "hand" \? x : null, p\.tag\);/.test(app6));
       ok("托盤收著或沒有牌：拖牌時變成「放這裡加入」的標籤", css6.includes('body[data-dragging="true"] .fav-hand[data-hidden="true"][data-droppable="true"]') && css6.includes('content: "放這裡加入"'));
       ok("托盤鍵盤：只有一張在 Tab 順序裡，方向鍵移動、Shift＋方向鍵排順序，出牌／拿掉後焦點留在托盤", hand6.includes("function focusCard(card)") && hand6.includes("e.shiftKey && (e.key === \"ArrowLeft\" || e.key === \"ArrowRight\")") && hand6.includes("if (i >= 0) refocus(i);") && hand6.includes("x.tabIndex = -1;"));
       ok("托盤的牌也有放大卡，開在牌的正上方", hand6.includes('fan.dataset.peek = "above"') && peek.includes(`anchor.closest("[data-peek='above']")`) && fuse6.includes("attachPeek(hand.fan") && app6.includes("hand?.fan]) {") && app6.includes('attachPeek(root, ".card[data-tag]", peekInfo);'));
@@ -2418,7 +2418,11 @@ const ALBUM_FIXTURE = [
           ["web6", "web7"].every((d) => {
             const app = readFileSync(join(ROOT, d, "app.js"), "utf8");
             const fuse = readFileSync(join(ROOT, d, "fuse.js"), "utf8");
-            return app.includes("weightPositive(drawn.positive,") && app.includes("inPool ? weightRow(") && app.includes("wireWeightInput(node,") &&
+            // 2026-12-15 web6 送出前先照合成池的順序排（pinOrder），排好的那一串再加份量；web7 沒有排順序。
+            const sent = d === "web6"
+              ? app.includes("let prompt = drawn.positive;") && app.includes("insertTriggerAfterCast(weightPositive(prompt, snapshot?.weights), trigger)")
+              : app.includes("weightPositive(drawn.positive,");
+            return sent && app.includes("inPool ? weightRow(") && app.includes("wireWeightInput(node,") &&
               fuse.includes("function trialPositive(t)") && !fuse.includes("insertTriggerAfterCast(t.positive, currentTriggerText())") && fuse.includes('from === "plate" ? weightRow(') &&
               readFileSync(join(ROOT, d, "fuse-bed.js"), "utf8").includes("function keepWeights(") && readFileSync(join(ROOT, d, "store.js"), "utf8").includes("export let handoffWeights") &&
               readFileSync(join(ROOT, d, "card.css"), "utf8").includes(".card-w {");
@@ -2454,7 +2458,17 @@ const ALBUM_FIXTURE = [
           readFileSync(join(ROOT, "server.py"), "utf8").includes('"skeleton": raw.get("skeleton") is True') &&
           ["web6", "web7"].every((d) => readFileSync(join(ROOT, d, "app.js"), "utf8").includes("size: () => ({ w: settings.width, h: settings.height })") && readFileSync(join(ROOT, d, "styles.css"), "utf8").includes(".pe-canvas {")));
       ok("新手導覽：頂欄「教學」右邊的「導覽」，四個房間各自一步一步（亮出目標、文字小視窗、要動手的步驟做到才往下、找不到目標就略過、手機另一套步驟）；第一次來邀請一次（自動化測試不出現）；導覽層不被彈窗設成 inert（web6、web7）",
-        readFileSync(join(ROOT, "web6/tour.js"), "utf8") === readFileSync(join(ROOT, "web7/tour.js"), "utf8") &&
+        (() => {
+          // 2026-12-15 web6 桌面頂欄把教學那幾顆收成「學習」「社群」兩個選單（窄畫面照舊攤開）；web7 一直攤開。其他一字不差。
+          const [t6, t7] = ["web6", "web7"].map((d) => readFileSync(join(ROOT, d, "tour.js"), "utf8").replace(/\r\n/g, "\n"));
+          const from = t6.indexOf("    const items = [intro, learn, b, arch]");
+          const tail = "      layout();\n    }\n";
+          const to = t6.indexOf(tail, from) + tail.length;
+          if (from < 0 || to < from) return false;
+          return t6.slice(from, to).includes("(desktop.matches ? panel : links).append(...children);") &&
+            (t6.slice(0, from) + "    links.append(...[intro, learn, b, arch].filter((n) => n && n.parentElement === links.parentElement), communityButton());\n" + t6.slice(to))
+              .replace('import { el, anyOverlay, wirePopover } from "./ui.js";', 'import { el, anyOverlay } from "./ui.js";') === t7;
+        })() &&
           // web6 跟 web7 刻意不同的一行：2026-10-24 web6 的卡冊多了新到舊／舊到新、含禁用（web7 沒有）。
           // 2026-10-27 web6 的卡盒改成偏好卡牌＋送去墨池（web7 照舊）。
           // 2026-11-19 web6 墨池、卡冊各多一步群組（web7 沒有卡片群組）。
@@ -2529,6 +2543,8 @@ const ALBUM_FIXTURE = [
               "多到少、少到多；「出好圖」「常撤下」看哪些牌常出好圖、哪些常被你撤下（要先印一陣子才排得出來）。",
             ],
             ["可以帶去墨池，或加進偏好卡牌。", "可以帶去墨池，或放進卡盒。"],
+            // 2026-12-15 web6 桌面的「加入社群」收在「社群」選單裡：那一步改指選單的按鈕。
+            ['$("#social-menu #community-btn") ? $("[popovertarget=social-menu]") : $("#community-btn")', '$("#community-btn")'],
             // 2026-11-30 web6 第一次打開每段 0、尺度框換成尺度格：規則和抽牌那兩步的說明跟著改（web7 照舊）。
             [
               "時代、人物、尺寸、姿勢參考；「更多規則」裡是每段抽幾張、姿勢的尺度格、角色。一開始每段都是 0，只抽合成池的牌；想讓引擎補長相、服裝、姿勢、場景，就把那一段調上去。灰掉的尺度格要先在頂欄把分級換成敏感或色情。",
