@@ -29,16 +29,16 @@ W6 = ROOT / "web6"
 WEB = ROOT / "web"
 
 # 伺服器與它 import 的模組（根目錄）。
-ROOT_FILES = ["server.py", "assistant.py", "card_usage.py", "card_decks.py", "card_groups.py", "card_art_custom.py", "custom_cards.py", "discord_routes.py", "negative_prompts.py", "file_lock.py", "gen_log.py", "lora_scan.py", "recipes.py", "image_parse.py", "setup_tasks.py", "data_import.py", "workflows.py", "prompt_formats.py", "hardban.py", "engine_host.py", "civitai_meta.py", "config.example.json"]
+ROOT_FILES = ["server.py", "assistant.py", "card_usage.py", "card_decks.py", "card_groups.py", "card_art_custom.py", "custom_cards.py", "discord_routes.py", "negative_prompts.py", "file_lock.py", "gen_log.py", "lora_scan.py", "recipes.py", "image_parse.py", "pixai_tagger.py", "setup_tasks.py", "data_import.py", "workflows.py", "prompt_formats.py", "hardban.py", "engine_host.py", "civitai_meta.py", "era_policy.py", "tag_completer.py", "config.example.json"]
 # 啟動檔與伺服器會叫到的腳本（卡面下載與烘焙、放大模型、姿勢參考、修臉節點、ComfyUI 的 LoRA Manager）。
 SCRIPT_FILES = [
-    "app_config.py", "fetch_engine_runtime.py", "fetch_engine_model.py", "bake_card_art.py", "card_thumbnails.py", "fetch_card_art.py", "card_art_pack.json", "fetch_pose_assets.py", "fetch_face_detailer.py", "fetch_tagger.py",
+    "app_config.py", "fetch_engine_runtime.py", "fetch_engine_model.py", "fetch_tagger_runtime.py", "bake_card_art.py", "card_thumbnails.py", "fetch_card_art.py", "card_art_pack.json", "fetch_pose_assets.py", "fetch_face_detailer.py", "fetch_tagger.py",
     "fetch_upscale_model.py", "card_art.mjs", "card_jobs.json", "card-art-check.bat", "bake-cards-window.bat",
     "fetch-cards-window.bat", "upscale-model-check.bat", "fetch-upscale-window.bat", "pose-assets-check.bat",
     "fetch-pose-window.bat", "fetch_lora_manager.py", "lora-manager-check.bat", "fetch-lora-manager-window.bat",
     "build_portable.py", "build_desktop.py",
     # 「相關的牌」與 wiki 說明的重產腳本（related_from_dataset.py 用 fetch_related_tags.py 的共用函式）。
-    "fetch_related_tags.py", "related_from_dataset.py", "fetch_tag_wiki.py",
+    "fetch_related_tags.py", "related_from_dataset.py", "fetch_tag_wiki.py", "fetch_danbooru_meta.py", "train_tag_completer.py", "train-completer.bat",
     # 詞庫重做之後的兩步：卡冊的加入日（tag_dates.py：開源版只補新牌的日期，舊的不動）、
     # 每個字的 CLIP token 數（token_counts.py：要 transformers，用 ComfyUI 內嵌的 python 跑）。
     "tag_dates.py", "token_counts.py",
@@ -72,6 +72,8 @@ TEST_FILES = {
     "test_data_import.py": "test_data_import.py",
     "test_card_groups_engine.mjs": "test_card_groups_engine.mjs",
     "test_character_groups.mjs": "test_character_groups.mjs",
+    "test_motion_runtime.mjs": "test_motion_runtime.mjs",
+    "test_batch.mjs": "test_web6_batch.mjs",
     "test_wall_trim.mjs": "test_wall_trim.mjs",
     "test_card_groups_client.mjs": "test_card_groups_client.mjs",
     "test_copy_text.mjs": "test_copy_text.mjs",
@@ -137,6 +139,8 @@ TEST_FILES = {
     "run.py": "run_mochi_tests.py",
     "test_ink_intro_browser.mjs": "test_ink_intro_browser.mjs",
     "test_build_desktop.py": "test_build_desktop.py",
+    "test_tag_completer.py": "test_tag_completer.py",
+    "test_pixai_tagger.py": "test_pixai_tagger.py",
 }
 # 開源版自己的檔：不覆蓋、也不當成「上游已刪」清掉。
 MOCHI_OWN = {"README.md", "CLAUDE.md", "start.bat", "start.sh", ".gitignore", ".gitattributes", "LICENSE"}
@@ -148,6 +152,8 @@ EXTRA_WEB += ["trace-copy.js"]
 EXTRA_WEB += ["related_tags.json", "tag_wiki.json"]
 # 牌系（tagmap-view.js）的 Danbooru 數字：伺服器 /api/tag-links 讀，網頁不直接載入，爬不到。
 EXTRA_WEB += ["tag_links.json"]
+# AI 補牌小模型（tag_completer.py）：伺服器 /api/complete 讀，網頁不直接載入，爬不到。
+EXTRA_WEB += ["tag_completer.npz"]
 # 規則體檢審過的決定：merge_lexicon.py 重做詞庫要讀（親戚、附帶），網頁不載入，爬不到。
 EXTRA_WEB += ["rule_audit_review.json"]
 

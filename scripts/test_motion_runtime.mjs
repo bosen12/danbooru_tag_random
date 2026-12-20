@@ -2,10 +2,11 @@
 /** Behavioral motion tests: exact frames, shared measurement and cleanup. */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import vm from "node:vm";
 
-function runtime(path = new URL("../web6/motion.js", import.meta.url), beforeSource = null) {
+const paths = existsSync(new URL("../web6/motion.js", import.meta.url)) ? ["../web6/motion.js", "../web7/motion.js"] : ["../web/motion.js"];
+function runtime(path = new URL(paths[0], import.meta.url)) {
   let now = 0, seq = 0;
   const frames = new Map(), timers = new Map(), events = [];
   function node(rect) {
@@ -38,7 +39,7 @@ function runtime(path = new URL("../web6/motion.js", import.meta.url), beforeSou
     setTimeout(fn, delay) { const id = ++seq; timers.set(id, { fn, at: now + delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
   };
-  const source = (beforeSource ?? readFileSync(path, "utf8")).replace(/^import .*;\r?$/gm, "").replace(/\bexport /g, "");
+  const source = readFileSync(path, "utf8").replace(/^import .*;\r?$/gm, "").replace(/\bexport /g, "");
   const api = vm.runInNewContext(source + "\n({ flight, flip, flipBy, CURVE, DUR, travelTime, bezier, replayDeal: typeof replayDeal === 'function' ? replayDeal : null, cropFlipStart: typeof cropFlipStart === 'function' ? cropFlipStart : null })", context);
   return {
     ...api, node, events, timers, frames,
@@ -139,20 +140,39 @@ test("flight ends precisely at the latest moving/replaced target", () => {
   assert.equal(lands, 1);
 });
 
-// Use the immutable Git baseline rather than untracked local audit files.
-const baselineSource = execFileSync("git", ["show", "7dda64f32f2ed66c312f019e4926a3d33609a3a5:web6/motion.js"], {
-  cwd: new URL("../", import.meta.url), encoding: "utf8",
-});
-test("original and optimized flight styles remain byte-identical at every sampled frame", () => {
+// Golden frames from 7dda64f32f2ed66c312f019e4926a3d33609a3a5. Also works in a release zip without Git.
+const expected = [
+  ["translate(0.00px, 0.00px) rotate(0.00deg) scale(1.0000)",null,true],
+  ["translate(8.56px, -2.08px) rotate(-0.78deg) scale(1.0164)",null,true],
+  ["translate(49.43px, 5.67px) rotate(-1.91deg) scale(1.0695)",null,true],
+  ["translate(137.45px, 27.91px) rotate(-3.54deg) scale(1.1777)",null,true],
+  ["translate(186.86px, 39.22px) rotate(-4.62deg) scale(1.2417)",null,true],
+  ["translate(215.48px, 47.45px) rotate(-5.00deg) scale(1.2763)",null,true],
+  ["translate(238.74px, 61.97px) rotate(-4.16deg) scale(1.2902)",null,true],
+  ["translate(248.43px, 80.90px) rotate(-1.91deg) scale(1.2723)",null,true],
+  ["translate(250.00px, 94.50px) rotate(-0.00deg) scale(1.2500)",null,false],
+  ["translate(250.00px, 94.50px) rotate(-0.00deg) scale(1.2500)",null,false],
+  ["translate(0.00px, 0.00px) rotate(-8.00deg) scale(0.2000)","1",true],
+  ["translate(0.00px, 0.00px) rotate(-8.00deg) scale(0.2000)","1",true],
+  ["translate(0.00px, 0.00px) rotate(-8.00deg) scale(0.2000)","1",true],
+  ["translate(49.43px, 5.67px) rotate(0.60deg) scale(0.2109)","1",true],
+  ["translate(137.45px, 27.91px) rotate(13.05deg) scale(0.3772)","1",true],
+  ["translate(186.86px, 39.22px) rotate(20.32deg) scale(0.6548)","0.7051313756083988",true],
+  ["translate(225.26px, 51.80px) rotate(25.07deg) scale(1.0072)","0.39795353831042557",true],
+  ["translate(243.14px, 67.87px) rotate(24.89deg) scale(1.2044)","0.25484053594917966",true],
+  ["translate(248.43px, 80.90px) rotate(22.89deg) scale(1.2533)","0.21252708516750496",true],
+  ["translate(250.00px, 94.50px) rotate(20.00deg) scale(1.2500)","0.19999999999999996",false],
+];
+test("flight preserves trajectory and opacity with one static shadow", () => {
+  let frame = 0;
   for (const opts of [{}, { delay: 40, tilt: 8, endRotate: 20, startRotate: -8, startScale: 0.2, scaleLate: 0.7, endOpacity: 0.2 }]) {
-    const old = runtime(undefined, baselineSource), next = runtime();
-    const a = old.node(from), b = next.node(from);
-    old.flight(a, from, dest, { duration: 320, ...opts });
+    const next = runtime(), b = next.node(from);
     next.flight(b, from, dest, { duration: 320, ...opts });
     for (const t of [0, 16, 40, 80, 120, 160, 220, 280, 320, 360]) {
-      old.step(t); next.step(t);
-      for (const key of ["transform", "boxShadow", "opacity"]) assert.equal(b.style[key], a.style[key], key + " at " + t);
-      assert.equal(b.isConnected, a.isConnected);
+      next.step(t);
+      assert.match(b.style.boxShadow, /0 15px 25px/);
+      assert.equal(next.events.filter(e => e.key === "boxShadow").length, 1);
+      assert.deepEqual([b.style.transform, b.style.opacity ?? null, b.isConnected], expected[frame++], "frame at " + t);
     }
   }
 });
@@ -168,7 +188,7 @@ for (const [name, from, objectPosition] of [
   ["wide source (crop top 22%, bottom 78%)", { left: 40, top: 60, width: 200, height: 120 }, "50% 22%"],
 ]) {
   test("cropFlipStart: " + name + " starts exactly on the visible slice, uniformly scaled", () => {
-    for (const path of ["../web6/motion.js", "../web7/motion.js"]) {
+    for (const path of paths) {
       const rt = runtime(new URL(path, import.meta.url));
       const to = { left: 388, top: 126.2, width: 192, height: 280.8 };
       const v = visibleAt(rt.cropFlipStart(from, to, { objectPosition }), to);

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
 
 function harness() {
-  const text = readFileSync(new URL("../web6/app.js", import.meta.url), "utf8");
+  const source = new URL("../web6/app.js", import.meta.url);
+  const text = readFileSync(existsSync(source) ? source : new URL("../web/app.js", import.meta.url), "utf8");
   const begin = text.indexOf("function drawBatch(");
   const end = text.indexOf("\nfunction makeShot(", begin);
   // Keep the batch's private state with its actual function, independently of page boot.
@@ -13,7 +14,7 @@ function harness() {
   const bar = { dataset: {}, children: [], querySelector() { return null; }, querySelectorAll() { return []; }, get childElementCount() { return this.children.length; }, replaceChildren(...children) { this.children = children; } };
   const wallHead = { dataset: {} }, wallEmpty = { hidden: false };
   // 「成品」那列右邊的「印製中…／停」（app.js renderWallBusy）。
-  const wallBusy = { dataset: {}, isConnected: true, children: [], querySelector(sel) { return sel === ".go-stop" ? this.children.find((c) => c.attrs?.class?.includes("go-stop")) || null : null; }, replaceChildren(...children) { this.children = children; } };
+  const wallBusy = { dataset: {}, isConnected: true, children: [], querySelector(sel) { return this.children.find(c => c.attrs?.class?.split(" ").includes(sel.slice(1))) || null; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; } };
   let clock = 0, seed = 0, sequence = 0;
   const ctx = {
     console, Date, Math, Promise, Set, Map, structuredClone,
@@ -23,7 +24,7 @@ function harness() {
     setTimeout: fn => { const id = ++sequence; timers.set(id, fn); return id; },
     clearTimeout: id => timers.delete(id),
     document: { hidden: false, activeElement: null, getElementById: () => ({ scrollIntoView() {} }) },
-    settings: { n: 12, samePerson: true, width: 832 }, pool: new Set(["pinned"]), bans: new Set(["blocked"]),
+    settings: { n: 12, samePerson: true, width: 832 }, orderedPins: false, pool: new Set(["pinned"]), bans: new Set(["blocked"]),
     lex: {}, HARD_BANNED: [], stopAsked: false, shots: [],
     haptic() {}, randomSeed: () => ++seed, genSeed: value => value,
     identityPins: () => new Set(["identity"]), identityBans: () => new Set(["other"]),
@@ -39,12 +40,13 @@ function harness() {
     // 卡片群組（card-groups.js）：這裡沒勾群組。
     cachedGroups: () => null, loadGroups: async () => null, freshGroups: async () => null, withGroupPools: s => s, groupCardBlocked: () => null,
     $: id => id === "wall" ? wall : id === "go-bar" ? bar : id === "wall-head" ? wallHead : id === "wall-empty" ? wallEmpty : {},
-    refuse() {}, toast() {}, sfx: { deal() {}, roll() {} }, recordUses() {}, tagsOfPositive: () => [],
+    t: s => s, cue() {}, refuse() {}, toast() {}, clearSafelight() {}, sfx: { deal() {}, roll() {} }, recordUses() {}, tagsOfPositive: () => [],
     shotNode: shot => ({ id: shot.id, querySelector: () => null }), enter() {}, trimWall() {},
     S: { saveShots() {} }, generator: { busy: false, pending: 0, enqueue: shot => sent.push(shot.id), stop() {} }, renderGoBar() {}, reducedMotion: () => false, DUR: { micro: 120, short: 220 }, CURVE: {}, css: () => "ease",
     looping: false, infinite: false, hand: null, seedNode: null, discord: null, weights: new Map(), wallBusy,
     // 無限抽「印幾張停」（ui.loopMax，0＝不限）：這裡不限。
     ui: { loopMax: 0 }, loopSent: 0, loopMaxPicker: () => ({}),
+    autoAiFillBar: () => null, autoAiFillHintText: () => "",
     stepper: () => ({}), switchBox: () => ({}), mountSeedControl: () => ({}), renderGoFloat() {},
     el: (tag, attrs, ...children) => ({ tag, attrs, children: children.flat().filter(x => x && typeof x === "object"), text: children.filter(x => typeof x === "string").join(""), animate() {} }),
     handleLoraKeys: () => false, wfHandleKeys: () => false, anyOverlay: () => false, trashPanel: null,
@@ -64,7 +66,7 @@ function harness() {
   vm.runInContext(text.slice(busyStart, busyEnd), ctx);
   return {
     ctx, records, frames, timers, sent, nodes, bar, wallBusy,
-    wireControls() { for (const name of ["goStatusText", "renderGoStatus", "renderGoBar", "renderWallBusy", "stopAll", "onKey"]) { /* 只抓最外層那一支（詳情視窗裡也有一支同名的 onKey） */ const start = text.indexOf("\nfunction " + name + "(") + 1; const finish = text.indexOf("\n}", start); vm.runInContext(text.slice(start, finish + 2), ctx); } },
+    wireControls() { for (const name of ["settleText", "goStatusText", "renderGoStatus", "renderGoBar", "renderWallBusy", "stopAll", "onKey"]) { /* 只抓最外層那一支（詳情視窗裡也有一支同名的 onKey） */ const start = text.indexOf("\nfunction " + name + "(") + 1; const finish = text.indexOf("\n}", start); vm.runInContext(text.slice(start, finish + 2), ctx); } },
     async drain() { for (let i = 0; i < 200; i++) { const pending = [...frames.values()]; frames.clear(); for (const fn of pending) fn(clock); await Promise.resolve(); } },
   };
 }

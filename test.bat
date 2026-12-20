@@ -271,6 +271,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == motion runtime ==
+call node scripts\test_motion_runtime.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == opening animation (web6, ink-intro.js) ==
 call node scripts\test_ink_intro_browser.mjs
 if errorlevel 1 (
