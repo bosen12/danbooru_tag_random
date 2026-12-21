@@ -489,7 +489,8 @@ test("Sol round 13: random restore keeps a short candidate list, extras only lea
   // 2026-12-02 補牌改成抽到才檢查，同 seed 的牌換了：seed 2 不再抽到吉他，改用 seed 3（拿鐵鎚帶進鐵鎚）。
   // 注意這條只守「先帶進來的道具有算進場景」：尺度格補足在場景補完之後才加拿東西的姿勢，那時帶進來的道具
   // 會讓場景超過 6 張（舊引擎 60 個 seed 有 34 個超過、新的 25 個），那是另一件事。
-  const d2 = draw(hold, 3, ["1girl", "1boy"]);
+  // 2026-12-22 詞庫更新後 seed 3 不再抽到鐵鎚，改用 seed 10（超過 6 張的仍是 60 個裡 25 個，行為沒變）。
+  const d2 = draw(hold, 10, ["1girl", "1boy"]);
   assert.ok(d2.sections.env.includes("hammer") && d2.sections.pose.includes("holding hammer"), d2.sections.env.join());
   assert.equal(d2.sections.env.length, 6, d2.sections.env.join());
   assert.equal(eng.heatCellCount(lex, d2.positive.split(", "), "tease", eng.heatSubsOf(hold, "tease")), 3);
