@@ -1350,7 +1350,7 @@ body[data-hand-edit="true"] #book-grid .card[data-in-hand="true"] {
 .ach[data-level="0"] .ach-medal {
   border: 1px dashed var(--color-rule);
   box-shadow: none;
-  opacity: 0.6;
+  color: var(--color-muted);
 }
 .ach-body {
   display: grid;

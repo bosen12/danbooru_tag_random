@@ -1897,8 +1897,9 @@ const ALBUM_FIXTURE = [
       ok("整塊重畫的牌（卡池、影子、合成池）圖立刻載、同步解碼：重畫後第一格畫面不會整排空白", cards6b.includes("export function eagerArt(node)") && fuse6.includes("const node = eagerArt(cardNode(card, assets, { src: bed.carried[tag]") && fuse6.includes("const node = eagerArt(cardNode(card, assets, {}));") && app6.includes("const node = eagerArt(cardNode(card, assets, { flag: blocked"));
       // 2026-12-03：只顯影被 card.css 的 art-hold 藏起來的圖；60～220ms 到的還沒藏，重演顯影會先閃一格整張圖。
       ok("晚到的圖淡進來（快取裡的直接出現，不先藏起來等 load；只顯影真的被藏起來的）",
-        cards6b.includes("const develop = !i._quiet && i.isConnected && performance.now() - born > 60 && !reducedMotion() && held();") &&
-          cards6b.includes('a.animationName === "art-hold"') && cards6b.includes("hold.currentTime >= DUR.short"));
+        cards6b.includes("const develop = !i._quiet && i.isConnected && performance.now() - born > 60 && !reducedMotion() && held;") &&
+          // 用 animationstart 記，不在每張圖到的時候叫 getAnimations()：那會逼整頁重算樣式，教學頁卡 1.6 秒。
+          cards6b.includes('if (e.animationName === "art-hold") held = true;') && !cards6b.includes("getAnimations?.()"));
       {
         // 2026-12-03 開頁閃動：卡冊書架先照上次的樣子畫（不先畫「0 組」）；托盤佔位框照托盤上次真正的大小、位置畫。
         const shelf6 = readFileSync(join(ROOT, "web6/book-groups.js"), "utf8");
