@@ -125,6 +125,17 @@ test("pose count changes preserve scale choices across the free-draw threshold",
   assert.deepEqual(heatCellsLit(settings()), []);
   step(5);
   assert.deepEqual(heatCellsLit(settings()), []);
+  // 姿勢 0：引擎不抽，但靈感補牌照尺度格補，所以只收起基本格，尺度照樣能點。
+  step(0);
+  assert.equal(row.inert, false);
+  assert.equal(basic.hidden, true);
+  const tease = row.querySelectorAll(".skel-chip").find((chip) => chip.dataset.key === "pose:tease");
+  tease.click();
+  assert.deepEqual(heatCellsLit(settings()), ["tease"]);
+});
+
+test("no pose cards in General leaves nothing to pick, so the row stays closed", () => {
+  const { row, step } = panel(5, { rating: "general" });
   step(0);
   assert.equal(row.inert, true);
 });
