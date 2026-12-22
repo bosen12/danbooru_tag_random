@@ -1921,7 +1921,7 @@ const ALBUM_FIXTURE = [
           /\.mast-tools :is\(#lora-pick-btn, #ckpt-pick-btn, #wf-pick-btn\) \{\n    min-width: 36px;\n    min-height: 34px;/.test(styles6c));
         ok("疊印台卡池說明空的時候先留一行高（手機上一填字底下整頁跳 19px）；圖例等卡池畫好、有牌才出現（平板寬開頁先閃一下）",
           fuseCss6c.includes('.plate-sub:empty::before {\n  content: "\\a0";') &&
-            fuseCss6c.includes('.plate:has(.registers:not([data-empty="false"])) .pool-legend {\n  display: none;'));
+            fuseCss6c.includes('.plate:has(#registers:not([data-empty="false"])) .pool-legend {\n  display: none;'));
         ok("平板寬字盒：讀詞庫時牌格撐到放好牌的高度（收著 192px、展開 60dvh）、花色籤先留一排，合成池不被往下推 130px",
           styles6c.includes('html[data-booting] .library:not([data-collapsed="false"]) #lib-grid:empty {\n    min-height: calc(var(--space-2xl) * 4);') &&
             styles6c.includes('html[data-booting] .library[data-collapsed="false"] #lib-grid:empty {\n    min-height: 60dvh;') &&

@@ -20,7 +20,7 @@ function ok(name, cond, detail) {
 }
 
 const GOLD = {
-  // 2026-12-22：2026-12-20 靈感補牌 v4.5（a9d64ac）和 v6.5 修了 10 張牌的時代（mandarin collar、side slit、nun、habit、piano…），候選池位移，五張全換。把那 10 張改回舊值時五張跟舊金標逐字相同；仍是 1girl solo，沒有男生、沒有互相矛盾的牌。
+  // 2026-12-22：2026-12-20 AI補牌 v4.5（a9d64ac）和 v6.5 修了 10 張牌的時代（mandarin collar、side slit、nun、habit、piano…），候選池位移，五張全換。把那 10 張改回舊值時五張跟舊金標逐字相同；仍是 1girl solo，沒有男生、沒有互相矛盾的牌。
   // 2026-12-02 引擎優化：補牌改成抽到才問 allow（以前先把整段幾千張篩過一遍），分布不變但洗牌的池子變大，五張全換、亂數次數變多（洗大池子）。仍是 1girl solo，沒有男生或陰莖。
   // 2026-11-28 第二次：黑洞、博麗神社、綾波泳池、紅魔館書庫補上場地互斥（以前是場地格裡唯四沒有的），互斥索引跟著變、候選池位移：seed 1、42、999 換牌，亂數次數各少 1。仍是 1girl solo，沒有男生或人類陰莖。同日引擎改「池裡沒互斥的牌不佔格」只影響有釘牌的抽法：用舊詞庫跑新引擎，五張、矩陣、supplement 都沒變。
   // 2026-11-28：陰道塞物改成一個女生就成立（以前要一男一女），單人女的性愛體位池多一張。seed 1 spread ass → folded、seed 42 vibrator under panties → spread toes、seed 999 prolapse → inflation；亂數次數不變，仍是 1girl solo、沒有男生。

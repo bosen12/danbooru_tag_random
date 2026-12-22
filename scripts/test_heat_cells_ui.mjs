@@ -125,7 +125,7 @@ test("pose count changes preserve scale choices across the free-draw threshold",
   assert.deepEqual(heatCellsLit(settings()), []);
   step(5);
   assert.deepEqual(heatCellsLit(settings()), []);
-  // 姿勢 0：引擎不抽，但靈感補牌照尺度格補，所以只收起基本格，尺度照樣能點。
+  // 姿勢 0：引擎不抽，但AI補牌照尺度格補，所以只收起基本格，尺度照樣能點。
   step(0);
   assert.equal(row.inert, false);
   assert.equal(basic.hidden, true);
