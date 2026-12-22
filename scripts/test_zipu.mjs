@@ -34,7 +34,8 @@ const status = (e) => e.items.map((it) => `${it.card?.tag}:${it.status}`).join("
     ok(`starter deck ${d.id} is all real cards`, missing.length === 0, missing.join(", "));
     ok(`starter deck ${d.id} has 9 of each suit`, ["look", "wear", "pose", "scene"].every((s) => d.tags.filter((t) => world.byCard.get(t)?.suit === s).length === 9));
   }
-  const p = artPrompt(world, world.byCard.get("basketball court"));
+  // 籃球場 2026-11-29 （e023331）起不再附帶戶外，改用海灘。
+  const p = artPrompt(world, world.byCard.get("beach"));
   ok("art prompt carries what the card implies", p.includes("outdoors"), p);
   ok("object cards are drawn as still life", artPrompt(world, world.byCard.get("teapot")).includes("still life"));
   ok("art prompts are general-rated", world.cards.every((c) => artPrompt(world, c).includes("sfw, general")));

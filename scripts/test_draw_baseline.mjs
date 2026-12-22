@@ -20,6 +20,7 @@ function ok(name, cond, detail) {
 }
 
 const GOLD = {
+  // 2026-12-22：2026-12-20 靈感補牌 v4.5（a9d64ac）和 v6.5 修了 10 張牌的時代（mandarin collar、side slit、nun、habit、piano…），候選池位移，五張全換。把那 10 張改回舊值時五張跟舊金標逐字相同；仍是 1girl solo，沒有男生、沒有互相矛盾的牌。
   // 2026-12-02 引擎優化：補牌改成抽到才問 allow（以前先把整段幾千張篩過一遍），分布不變但洗牌的池子變大，五張全換、亂數次數變多（洗大池子）。仍是 1girl solo，沒有男生或陰莖。
   // 2026-11-28 第二次：黑洞、博麗神社、綾波泳池、紅魔館書庫補上場地互斥（以前是場地格裡唯四沒有的），互斥索引跟著變、候選池位移：seed 1、42、999 換牌，亂數次數各少 1。仍是 1girl solo，沒有男生或人類陰莖。同日引擎改「池裡沒互斥的牌不佔格」只影響有釘牌的抽法：用舊詞庫跑新引擎，五張、矩陣、supplement 都沒變。
   // 2026-11-28：陰道塞物改成一個女生就成立（以前要一男一女），單人女的性愛體位池多一張。seed 1 spread ass → folded、seed 42 vibrator under panties → spread toes、seed 999 prolapse → inflation；亂數次數不變，仍是 1girl solo、沒有男生。
@@ -83,9 +84,9 @@ const GOLD = {
   // 2026-11-29 第四次：同一張牌帶出來的附帶不再互相擠掉（高跟靴的靴子和高跟鞋），中段附帶審查（多名女性不再寫死 2girls 等 9 條、10 個場地照比例擲室內外）；仍是 1girl solo，沒有男生或陰莖
   // 2026-11-29 第五次：「穿著那件衣物的動作」帶那件衣物（掀裙子 → 裙子等 63 條），這些動作牌的年代跟著衣物收窄，候選池位移：seed 1、2026 換了衣物和動作，亂數次數不變；仍是 1girl solo，沒有男生或陰莖
   1: {
-    rng: 4225,
+    rng: 1851,
     // 2026-11-29：收尾也保留同一根牌的附帶，高跟涼鞋同時寫高跟鞋、涼鞋。
-    pos: "1girl, solo, very short hair, yellow eyes, green hair, fiery hair, large breasts, cleft chin, green eyeshadow, eyeshadow, barcode tattoo, tattoo, short jumpsuit, very long sleeves, long sleeves, o-ring panties, panties, flag print, thigh holster, masturbation, handstand, cropped shoulders, looking over eyewear, chestnut mouth, diamond mouth, park, outdoors, morning, string of light bulbs, lipstick tube, heater, nsfw, explicit, masterpiece, best quality, amazing quality",
+    pos: "1girl, solo, very short hair, yellow eyes, green hair, fiery hair, large breasts, cleft chin, green eyeshadow, eyeshadow, barcode tattoo, tattoo, purple bikini, bikini, unworn thighhighs, thighhighs, camouflage, clothes around waist, masturbation, pigeon-toed, pov, looking at viewer, >:(, bound ankles, lighthouse, outdoors, rain, wheelchair, twilight, screen light, nsfw, explicit, masterpiece, best quality, amazing quality",
   },
   // 2026-09-29：路人進了環境池，同一顆亂數落到別的環境字，後面的姿勢跟著換。
   // seed 42 少了束縛和手銬（手銬是束縛之後才拉的），多了咬唇。seed 100 花瓣換成剪影。
@@ -116,8 +117,8 @@ const GOLD = {
   // 2026-11-01：260 個新字進池。澡堂、狼換成道場、畫架。仍是 1girl solo，沒有男生或人類陰莖。
   // 2026-11-29 第三次：附帶照 Danbooru 共現改完（不相關的不帶、騎乘位類改帶跨坐、只為佔格的改成保留格），室內室外都行的場地照 Danbooru 比例擲；候選池位移、亂數次數跟著變，仍是 1girl solo，沒有男生或陰莖
   42: {
-    rng: 4111,
-    pos: "1girl, solo, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, swimsuit, multiple bracelets, cropped jacket, jacket, leather, masturbation, head back, bird's eye view, from above, upturned eyes, nose bubble, pirate ship, outdoors, ship, morning, red sun, roots, nsfw, explicit, masterpiece, best quality, amazing quality",
+    rng: 4133,
+    pos: "1girl, solo, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, swimsuit, underwear writing, clothes writing, nejiri hachimaki, hachimaki, maid apron, fingering, on one knee, knees out of frame, looking around, raised eyebrow, fingering through clothes, through clothes, tent, outdoors, sunrise, spotlight, glowing, baozi, nsfw, explicit, masterpiece, best quality, amazing quality",
   },
   // 2026-10-05 第五次：女僕圍裙是布料疊層，不占連身裙。仍是 1girl solo。
   // 2026-10-05 第六次：爆炸頭跟長裙、探頭偷看。仍是 1girl solo。
@@ -146,8 +147,8 @@ const GOLD = {
   // 2026-11-29 第三次：附帶照 Danbooru 共現改完（不相關的不帶、騎乘位類改帶跨坐、只為佔格的改成保留格），室內室外都行的場地照 Danbooru 比例擲；候選池位移、亂數次數跟著變，仍是 1girl solo，沒有男生或陰莖
   // 2026-11-30 尺度格：方向由姿勢格定、誘惑格保證曖昧情境、補的姿勢不能比方向高
   100: {
-    rng: 4209,
-    pos: "1girl, solo, pixie cut, yellow eyes, purple hair, ponytail with braided base, large breasts, bun cover, hair over breasts, nose blush, orange sailor collar, tankini, reading, arm behind back, upside-down, looking ahead, :i, button gap, newspaper, ryokan, indoors, dawn, darkness, super robot, nsfw, explicit, masterpiece, best quality, amazing quality",
+    rng: 2091,
+    pos: "1girl, solo, pixie cut, yellow eyes, purple hair, ponytail with braided base, large breasts, bun cover, hair over breasts, nose blush, impossible shirt, shirt, plaid hat, hat, microskirt, skirt, two-tone legwear, reading, prostration, vanishing point, looking at food, heart in mouth, pocky in mouth, food, pocky, newspaper, ryokan, indoors, night, desk lamp, nsfw, explicit, masterpiece, best quality, amazing quality",
   },
   // 2026-09-29 第三次：這張是性愛。淋浴間換成海邊，衣服和光線跟著換。仍是 1girl solo。
   // 2026-10-04（9a087a5）：帶衣物名的姿勢（hand in panties 這類）在候選階段就要先有對的衣服，
@@ -176,8 +177,8 @@ const GOLD = {
   // 2026-11-01：260 個新字進池。這張換成酒吧、往前看。仍是 1girl solo，沒有男生或人類陰莖。
   // 2026-11-29 第三次：附帶照 Danbooru 共現改完（不相關的不帶、騎乘位類改帶跨坐、只為佔格的改成保留格），室內室外都行的場地照 Danbooru 比例擲；候選池位移、亂數次數跟著變，仍是 1girl solo，沒有男生或陰莖
   999: {
-    rng: 4158,
-    pos: "1girl, solo, medium hair, orange eyes, green hair, doughnut hair bun, small breasts, nipple piercing, glowing horns, horns, green tongue, colored tongue, tongue, tears, nipple stimulation, mecha pilot suit, strawberry print, g-string, thong, pink socks, socks, unworn boots, bag, nipple rings, piercing, masturbation, fighting stance, twitter strip game (meme), facing ahead, happy tears, nipple push, village, outdoors, plum blossoms, day, stage lights, piano bench, nsfw, explicit, masterpiece, best quality, amazing quality",
+    rng: 4132,
+    pos: "1girl, solo, medium hair, orange eyes, green hair, doughnut hair bun, small breasts, nipple piercing, glowing horns, horns, green tongue, colored tongue, tongue, catsuit, gothic, aqua sailor collar, sailor collar, vertical-striped bra, striped bra, vertical-striped clothes, bra, lace-trimmed panties, panties, bag, nipple rings, piercing, masturbation through clothes, on stomach, multiple views, looking at mirror, chestnut mouth, rabbit on head, animal on head, train interior, indoors, evening, string of light bulbs, dandelion, flower, rabbit, nsfw, explicit, masterpiece, best quality, amazing quality",
   },
   // 2026-09-23：走光補抽改成「所有成立的走光動作同一池、衣服吻合的權重 10」之後，
   // 這張的走光動作從 exhibitionism 換成 cameltoe（她穿 thong，吻合），場景跟著換。
@@ -205,8 +206,8 @@ const GOLD = {
   // 2026-11-01：260 個新字進池。這張換成贅肉、保齡球館。仍是 1girl solo，沒有男生或人類陰莖。
   // 2026-11-29 第三次：附帶照 Danbooru 共現改完（不相關的不帶、騎乘位類改帶跨坐、只為佔格的改成保留格），室內室外都行的場地照 Danbooru 比例擲；候選池位移、亂數次數跟著變，仍是 1girl solo，沒有男生或陰莖
   2026: {
-    rng: 4267,
-    pos: "1girl, solo, medium hair, black eyes, light blue hair, tall hair, medium breasts, golden arms, detached ahoge, ahoge, hair scrunchie, brown thighhighs, thighhighs, satin, houndstooth, frontless outfit, layered shirt, shirt, layered skirt, skirt, sweeping, kneeling, cropped legs, sideways glance, despair, convenient censoring, elevator, indoors, dawn, wall lamp, centipede, bug, computer keyboard, nsfw, explicit, masterpiece, best quality, amazing quality",
+    rng: 4229,
+    pos: "1girl, solo, medium hair, black eyes, light blue hair, tall hair, medium breasts, golden arms, detached ahoge, ahoge, hair scrunchie, romper, brown thighhighs, thighhighs, suspenders, triangle print, yellow panties, panties, sweeping, on one knee, from side, looking at mirror, light smile, presenting removed panties, holding panties, cathedral, indoors, on table, dawn, candle, record, nsfw, explicit, masterpiece, best quality, amazing quality",
   },
 };
 
@@ -442,7 +443,7 @@ const MATRIX_SEEDS = 200;
 // 2026-12-02 規則體檢（牌系頁，Grok 審、Opus 複核，web/rule_audit_review.json）：互斥卻常一起標的 479 對、像同一件事的 21 對記成親戚，
 // 補 20 條附帶（浮空手 → 浮空肢體、戰鬥機 → 噴射飛機、扮鬼臉 → 拉下眼瞼、束縛 → BDSM…）。逐張比過 2400 張：不同 84 張，
 // 68 張只多了新附帶帶出的字，其餘 16 張是亂數位移（被換掉的字每個 ≤ 2 次）。五張金標與 supplement 沒變。矩陣 78b761a7 → b86a1f9c。
-const MATRIX_GOLD = "b86a1f9c";
+const MATRIX_GOLD = "1ebf7373";
 
 function matrixSettings(over) {
   const s = defaultSettings(data);
