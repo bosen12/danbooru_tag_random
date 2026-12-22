@@ -134,10 +134,18 @@ test("pose count changes preserve scale choices across the free-draw threshold",
   assert.deepEqual(heatCellsLit(settings()), ["tease"]);
 });
 
-test("no pose cards in General leaves nothing to pick, so the row stays closed", () => {
+test("no pose cards in General: the levels stay visible but greyed out, with the reason", () => {
   const { row, step } = panel(5, { rating: "general" });
   step(0);
-  assert.equal(row.inert, true);
+  assert.equal(row.inert, false);
+  const chips = row.querySelector(".skel-pose-scale").querySelectorAll(".skel-chip");
+  assert.equal(chips.length, 4);
+  assert.ok(chips.every((chip) => chip.disabled));
+  assert.match(row.querySelector(".skel-heat-note").textContent, /全年齡時，AI補牌不看尺度/);
+  assert.equal(row.querySelector(".skel-heat-note").hidden, false);
+  assert.equal(row.querySelector(".skel-rating-note").hidden, true);
+  step(3);
+  assert.ok(chips.some((chip) => !chip.disabled));
 });
 
 test("fixed pose slots support selecting a scale and switching it back to a basic slot", () => {
