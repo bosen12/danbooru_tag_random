@@ -145,6 +145,7 @@ TEST_FILES = {
     "test_ink_intro_browser.mjs": "test_ink_intro_browser.mjs",
     "test_build_desktop.py": "test_build_desktop.py",
     "test_tag_completer.py": "test_tag_completer.py",
+    "test_v72_variety.py": "test_v72_variety.py",
     "test_pixai_tagger.py": "test_pixai_tagger.py",
 }
 # 開源版自己的檔：不覆蓋、也不當成「上游已刪」清掉。
