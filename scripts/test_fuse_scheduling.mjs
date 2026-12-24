@@ -441,3 +441,76 @@ if (process.argv.includes('--browser')) {
     }
   });
 }
+
+/* ---------- 套一組牌的演出（startWith）：張數多也不拖、不吵，計時器收得掉（2026-12-24） ---------- */
+function starterFixture(tags, { onBed = [] } = {}) {
+  const marker = source.indexOf('// 套一組牌的演出');
+  const from = marker >= 0 ? marker : source.indexOf('function startWith(');
+  const popIn = source.slice(source.indexOf('function popNow('), source.indexOf('function stamp(node'));
+  const timers = [], anims = [], log = [];
+  let id = 0;
+  const node = tag => ({ tag, animate(_, o) { const a = { tag, end: o.delay + o.duration, live: true, cancel() { this.live = false; } }; anims.push(a); return a; } });
+  const nodes = new Map(tags.map(t => [t, node(t)]));
+  const context = vm.createContext({
+    DUR: { micro: 120, short: 220, medium: 320, long: 420, xl: 540 }, CURVE: { out: [0, 0, 0, 1] }, css: String,
+    assets: { art: () => null }, bed: { pins: [...onBed] }, deps: () => ({}), emptyBed: () => ({ pins: [] }),
+    placeCard: (b, t) => ({ bed: { pins: b.pins.includes(t) ? b.pins : [...b.pins, t] }, events: [] }),
+    commit(next) { context.bed = next; }, reduced: () => false, plateNode: t => nodes.get(t) || null,
+    flyIn() {}, regOf: t => `row${t.length % 4}`, zh: t => t, announce() {},
+    stamp: n => log.push(['pop', n.tag]), inkRow: () => log.push(['ink']), sfx: { stamp: () => log.push(['sound']) },
+    setTimeout(fn, delay) { timers.push({ id: ++id, fn, delay, live: true }); return id; },
+    clearTimeout(x) { const t = timers.find(t => t.id === x); if (t) t.live = false; },
+  });
+  vm.runInContext(`${popIn}\n${source.slice(from, source.indexOf('function undo() {'))}\nthis.api = { startWith, stop: typeof stopStarterCues === 'function' ? stopStarterCues : () => {} };`, context);
+  return { timers, anims, log, api: context.api };
+}
+const names = n => Array.from({ length: n }, (_, i) => `t${'x'.repeat(i % 5)}${i}`);
+
+test('a set of five cards or fewer keeps its original 120ms steps', () => {
+  for (const n of [1, 3, 5]) {
+    const f = starterFixture(names(n));
+    f.api.startWith({ name: 's', tags: names(n) });
+    const steps = names(n).flatMap((_, i) => [i * 120, i * 120]);
+    assert.deepEqual(f.timers.map(t => t.delay).sort((a, b) => a - b), steps);
+    assert.equal(f.anims.length, 0);
+    f.timers.forEach(t => t.fn());
+    for (const kind of ['sound', 'pop', 'ink']) assert.equal(f.log.filter(x => x[0] === kind).length, n);
+  }
+});
+
+test('a large set finishes within 0.9s, moves few cards and stamps at most eight times', () => {
+  for (const n of [6, 9, 12, 30, 50]) {
+    const f = starterFixture(names(n));
+    f.api.startWith({ name: 's', tags: names(n) }, null, { fresh: true });
+    assert.ok(f.anims.length >= 6 && f.anims.length <= 12, `${n}: ${f.anims.length} cards move`);
+    assert.ok(Math.max(...f.anims.map(a => a.end), ...f.timers.map(t => t.delay)) <= 900, `${n} cards end in time`);
+    const at = [];
+    for (const t of [...f.timers].sort((a, b) => a.delay - b.delay)) {
+      const was = f.log.length;
+      t.fn();
+      if (f.log.slice(was).some(x => x[0] === 'sound')) at.push(t.delay);
+    }
+    assert.ok(at.length >= 4 && at.length <= 8, `${n}: ${at.length} stamps`);
+    at.slice(1).forEach((x, i) => assert.ok(x - at[i] >= 60, `${n}: stamps ${x - at[i]}ms apart`));
+  }
+});
+
+test('cards new to the bed play first; the ones already there stay put', () => {
+  const tags = names(30);
+  const f = starterFixture(tags, { onBed: tags.slice(0, 24) });
+  f.api.startWith({ name: 's', tags }, null, { fresh: true });
+  assert.deepEqual(f.anims.map(a => a.tag), tags.slice(24));
+});
+
+test('clearing, undoing or applying another set drops every pending cue', () => {
+  for (const n of [5, 30]) {
+    const f = starterFixture(names(n));
+    f.api.startWith({ name: 's', tags: names(n) });
+    f.api.stop();
+    assert.ok(f.timers.length && f.timers.every(t => !t.live) && f.anims.every(a => !a.live), `${n}: all cues are gone`);
+    f.api.startWith({ name: 'a', tags: names(n) });
+    const old = f.timers.length;
+    f.api.startWith({ name: 'b', tags: names(n) });
+    assert.ok(f.timers.slice(0, old).every(t => !t.live) && f.timers.slice(old).every(t => t.live));
+  }
+});

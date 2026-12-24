@@ -96,6 +96,8 @@ TEST_FILES = {
     "test_astra6_c.py": "test_astra6_c.py",
     "test_motion_transitions_browser.mjs": "test_motion_transitions_browser.mjs",
     "test_hand_reflow_browser.mjs": "test_hand_reflow_browser.mjs",
+    "test_pool_state_browser.mjs": "test_web6_pool_state_browser.mjs",
+    "test_replay_browser.mjs": "test_replay_browser.mjs",
     "test_fav_chars_browser.mjs": "test_fav_chars_browser.mjs",
     "test_mcp.mjs": "test_mochi_mcp.mjs",
     "test_mobile_bridge.mjs": "test_mobile_bridge.mjs",

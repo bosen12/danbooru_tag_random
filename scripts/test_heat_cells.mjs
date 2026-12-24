@@ -90,6 +90,39 @@ test("no heat cell picked: no heat poses at all", () => {
   }
 });
 
+// 2026-12-24：活動沒亮＝沒指定（照舊會補）；自己關過才是不要，自由補時不再補活動，張數照樣補滿。
+test("free mode: activity switched off by hand is not added, merely unlit still is, and the count stays full", () => {
+  const cardsOf = (d, sec) => d.positive.split(", ").map((t) => lex.byTag.get(t)).filter((it) => it?.section === sec);
+  const acts = (d) => cardsOf(d, "pose").filter((it) => it.mutex === "activity");
+  for (const rating of ["general", "explicit"]) {
+    const unset = S({ rating, counts: { ...base.counts, pose: 6 } });
+    const lit = S({ ...unset, ...eng.toggleHeatCell(unset, "activity") });
+    const shut = S({ ...lit, ...eng.toggleHeatCell(lit, "activity") });
+    assert.deepEqual([shut.aiActivityOff, shut.offGroups], [true, unset.offGroups]);
+    const { aiActivityOff: _gone, ...old } = unset; // 其他版面、舊設定沒有這個欄位
+    let before = 0, after = 0, full = 0, fullShut = 0;
+    for (let seed = 1; seed <= 36; seed++) {
+      const d = draw(unset, seed);
+      const x = draw(shut, seed);
+      if (acts(d).length) before++;
+      if (acts(x).length) after++;
+      if (cardsOf(d, "pose").length >= 6) full++;
+      if (cardsOf(x, "pose").length >= 6) fullShut++;
+      if (seed <= 8) assert.equal(draw(old, seed).positive, d.positive, `${rating} old settings seed ${seed}`);
+    }
+    assert.ok(before >= 20, `${rating}: unset still adds activities ${before}/36`);
+    assert.ok(after <= 2, `${rating}: switched off ${after}/36`);
+    assert.ok(fullShut >= full, `${rating}: full hands ${fullShut} vs ${full}`);
+    // 自己放的活動、睡覺照樣在；選格（姿勢 1～4）照選到的格子，不看這個。
+    assert.ok(acts(draw(shut, 3, ["1girl", "reading"])).some((it) => it.tag === "reading"));
+    assert.ok(cardsOf(draw(shut, 3, ["1girl", "sleeping"]), "pose").some((it) => it.tag === "sleeping"));
+    for (let seed = 1; seed <= 4; seed++) {
+      const two = { counts: { ...base.counts, pose: 2 } };
+      assert.equal(draw(S({ ...shut, ...two }), seed).positive, draw(S({ ...unset, ...two }), seed).positive, `${rating} picked slots seed ${seed}`);
+    }
+  }
+});
+
 test("rating blocks flash and sex cells; no-limit brings them back", () => {
   const general = S({ rating: "general", counts: { ...base.counts, pose: 6 } });
   for (let seed = 1; seed <= N; seed++) assert.equal(draw(general, seed).heat, "tease");

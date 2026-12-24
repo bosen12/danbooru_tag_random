@@ -242,6 +242,7 @@ cp config.example.json config.json
 | `PORT` | `8787` | |
 | `HOST` | `127.0.0.1`（`start*.bat` 設成 `0.0.0.0`） | |
 | `ALLOW_NET` | `127.0.0.0/8,100.64.0.0/10` | 逗號分隔 CIDR。家用網要開要自己加 |
+| `ALLOW_HOST` | 空 | 用自己的網域（反向代理）開才要填，逗號分隔，可以寫 `*.example.com`。IP、電腦名、`*.ts.net`、`*.local` 不用填（`config.json` 是 `server.allowHost`） |
 | `LORA_ROOT` | `E:\Comfyui\loras` | LoRA 收藏根目錄。底下要有 `style`／`Character`／`HENTAI`／`illus` |
 
 Telegram 的 bot token **不走環境變數**，在畫面右上角的齒輪面板填，存進 `.secrets/telegram.json`（已 gitignore）。見下面〈送到 Telegram 頻道〉。

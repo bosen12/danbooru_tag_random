@@ -27,6 +27,7 @@ class TestNode {
     this.attributes = new Map();
     this.listeners = new Map();
     this.classList = { add() {}, remove() {} };
+    this.isConnected = true;
   }
   get textContent() { return this.text + this.children.map((child) => child.textContent).join(""); }
   set textContent(text) { this.text = text; this.children.length = 0; }
@@ -48,6 +49,12 @@ class TestNode {
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
 }
+
+const stored = new Map();
+globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, String(v)), removeItem: (k) => stored.delete(k) };
+// 別的分頁改了AI補牌的設定：pool-complete.js 聽 storage 事件。
+const windowEvents = new Map();
+globalThis.window = { addEventListener: (name, fn) => windowEvents.set(name, [...(windowEvents.get(name) || []), fn]) };
 
 const pickerModule = await import(new URL("skeleton-picker.js", front));
 globalThis.Node = TestNode;
@@ -132,6 +139,38 @@ test("pose count changes preserve scale choices across the free-draw threshold",
   const tease = row.querySelectorAll(".skel-chip").find((chip) => chip.dataset.key === "pose:tease");
   tease.click();
   assert.deepEqual(heatCellsLit(settings()), ["tease"]);
+});
+
+// 2026-12-24 檢查：AI補牌只補場景／服裝／長相時，伺服器不保證補進亮著的那一格，說明不能還寫「每張都會補到」。
+test("no pose cards: the guarantee is only promised when Smart Fill adds poses", () => {
+  const set = (section) => {
+    if (section) stored.set("mochi.aiFill.v1", JSON.stringify({ section }));
+    else stored.delete("mochi.aiFill.v1");
+    for (const fn of windowEvents.get("storage") || []) fn({ key: "mochi.aiFill.v1" });
+  };
+  set("");
+  const { row, picker, save } = panel(0, { rating: "explicit", heatCellsV: 1, offGroups: ["pose:activity", "pose:tease", "pose:sex"] });
+  const note = () => row.querySelector(".skel-heat-note").textContent;
+  const activity = row.querySelectorAll(".skel-chip").find((chip) => chip.dataset.key === "pose:activity");
+  for (const section of ["", "all", "pose"]) {
+    set(section);
+    assert.match(note(), /只亮一格，每張都會補到那一格/, section);
+    assert.match(activity.title, /仍可能補到/, section);
+  }
+  for (const section of ["env", "clothing", "feature"]) {
+    set("");
+    set(section); // 開著的面板直接換字，不用重畫
+    assert.doesNotMatch(note(), /每張都會補到|仍可能補到/, section);
+    assert.match(note(), /不一定補得到.*「全部」或「姿勢」/, section);
+    assert.doesNotMatch(activity.title, /仍可能補到/, section);
+  }
+  save({ aiHeatRandom: true });
+  picker.repaint();
+  assert.match(note(), /^隨機：.*不一定補得到/);
+  assert.doesNotMatch(note(), /一定會補到/);
+  set("all");
+  assert.match(note(), /一定會補到/);
+  set("");
 });
 
 test("no pose cards in General: the levels stay visible but greyed out, with the reason", () => {

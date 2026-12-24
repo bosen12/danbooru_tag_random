@@ -241,6 +241,16 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+call node scripts\test_web6_pool_state_browser.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_replay_browser.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == mochi MCP ==
 call node scripts\test_mochi_mcp.mjs
 if errorlevel 1 (
