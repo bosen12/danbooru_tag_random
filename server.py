@@ -836,6 +836,9 @@ def ping() -> dict:
     if _PING["val"] is not None and now - _PING["t"] < 2:
         return _PING["val"]
     try:
+        # 開著內建引擎、剛剛才敲過門沒人接：直接說沒開。Windows 連沒人聽的埠要 2 秒才回拒絕，燈號就慢 2 秒
+        if engine_enabled() and ENGINE.comfy_down(comfy_base()):
+            raise ConnectionError("連不到 ComfyUI")
         stats = api("GET", "/system_stats", timeout=8)
         ver = ""
         if isinstance(stats, dict):

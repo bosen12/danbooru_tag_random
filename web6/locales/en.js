@@ -2322,6 +2322,10 @@ AI 助手（聊天室）|AI assistant (chat)
 內建引擎找不到放大模型：深度 Hires 做不了，快速 Hires 可以用|The built-in engine has no upscale model: deep hires is unavailable, quick hires still works
 Comfy 未連，內建引擎預熱中|Comfy offline, warming up the built-in engine
 內建引擎開好了|Built-in engine ready
+正在找 ComfyUI|Looking for ComfyUI
+沒開的話，換內建引擎上場|If it is off, the built-in engine steps in
+ComfyUI 接上了|ComfyUI connected
+可以生圖了|Ready to generate
 內建引擎開好了，可以生圖了|The built-in engine is ready. You can generate images now.
 開啟引擎|Starting the engine
 開啟 Python|Starting Python

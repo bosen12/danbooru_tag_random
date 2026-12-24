@@ -14,7 +14,7 @@ function runtime({hidden=false,reduced=false,initialHidden=false}={}){
   const expanded={top:450,left:16,right:376,bottom:750,width:360,height:300};
   const collapsed={top:700,left:100,right:292,bottom:750,width:192,height:50};
   const el={dataset:{open:'true',hidden:String(initialHidden)},style:{},classList:{add(...names){names.forEach(n=>classes.add(n));},remove(...names){names.forEach(n=>classes.delete(n));}},getBoundingClientRect(){return this.dataset.open==='true'?expanded:collapsed;},animate(frames,options){const a={frames,options,cancelled:false,cancel(){this.cancelled=true;}};animations.push(a);return a;}};
-  const context={el,document,fan:{querySelectorAll:()=>cards},open:true,reduced:()=>reduced,getComputedStyle:()=>({padding:'8px 12px 14px',borderRadius:'16px'}),DUR:{medium:300,micro:120},CURVE:{out:'out',inOut:'inOut',exit:'exit'},css:x=>x,riseCards(){},requestAnimationFrame(fn){const id=++next;frames.set(id,fn);return id;},cancelAnimationFrame(id){frames.delete(id);}};
+  const context={el,document,fan:{querySelectorAll:()=>cards},open:true,keepTab:true,tags:['1girl'],reduced:()=>reduced,getComputedStyle:()=>({padding:'8px 12px 14px',borderRadius:'16px'}),DUR:{medium:300,micro:120},CURVE:{out:'out',inOut:'inOut',exit:'exit'},css:x=>x,riseCards(){},requestAnimationFrame(fn){const id=++next;frames.set(id,fn);return id;},cancelAnimationFrame(id){frames.delete(id);}};
   const api=vm.runInNewContext(source.slice(begin,end)+'\n({morphTo})',context);
   return {classes,frames,animations,document,el,open(value,changed=true){context.open=value;api.morphTo(()=>{el.dataset.open=String(value);el.dataset.hidden='false';},changed);},step(){const q=[...frames.values()];frames.clear();q.forEach(fn=>fn());}};
 }

@@ -110,6 +110,7 @@ TEST_FILES = {
     "test_i18n.mjs": "test_web6_i18n.mjs",
     "test_i18n_browser.mjs": "test_web6_i18n_browser.mjs",
     "test_setup_browser.mjs": "test_mochi_setup_browser.mjs",
+    "test_warm_browser.mjs": "test_mochi_warm_browser.mjs",
     "test_ux.mjs": "test_web6_ux.mjs",
     "test_supplement.mjs": "test_supplement.mjs",
     "supplement_baseline.json": "supplement_baseline.json",

@@ -56,13 +56,16 @@ async function geometry(page){await page.addStyleTag({content:'.starter-copy :is
 }));}
 try{
   for(const engine of (process.argv.includes('--chromium-only')?['chromium']:process.argv.includes('--webkit-only')?['webkit']:['chromium','webkit'])){
-    const browser=await pw[engine].launch({headless:true});
+    // Playwright 內附的無頭 Chromium（151）換頁後 requestAnimationFrame 會整個停住，真的 Chrome／Edge 不會：換頁那段卡住就設 PLAYWRIGHT_CHANNEL=chrome。
+    const channel=engine==='chromium'&&process.env.PLAYWRIGHT_CHANNEL;
+    const browser=await pw[engine].launch({headless:true,...(channel?{channel}:{})});
     try{
       for(const width of [393,1280])for(const fuse of [false,true]){
         const path=fuse?'fuse.html':'index.html',url=origin+'/web6/'+path+'?debug';
         const page=await browser.newPage({viewport:{width,height:852},reducedMotion:'no-preference'}),errors=[];
         // WebKit：重新整理時還在等的長輪詢（/api/lora-push?wait=25）被取消，會報成「due to access control checks」；不是頁面的錯。
-        page.on('pageerror',e=>{if(/\/api\/[\w-]+.* due to access control checks\.$/.test(e.message))return;errors.push(e.message);});await install(page);await page.goto(url);await ready(page,fuse);
+        // 換頁太快時瀏覽器自己略過過場，也會報成頁面錯誤（Transition was skipped／aborted）；畫面照常，不算。
+        page.on('pageerror',e=>{if(/^Transition was (skipped|aborted)/.test(e.message))return;if(/\/api\/[\w-]+.* due to access control checks\.$/.test(e.message))return;errors.push(e.message);});await install(page);await page.goto(url);await ready(page,fuse);
         await page.waitForFunction(()=>entryRecords.length>0);
         const records=await page.evaluate(()=>entryRecords);assert.ok(records.length<=38);assert.ok(records.every(r=>!r.fixed));
         // 2026-10-13：頂欄從第一個畫面就在，不演（演了會先消失再浮上來）；進場一開始，<head> 掛的遮罩就拿掉。
