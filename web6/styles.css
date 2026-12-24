@@ -9462,8 +9462,12 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
   margin-left: 0;
 }
 @media (max-width: 40rem) {
+  /* 英文版六個連結在 360px 以下放不下一排：換行，不然最後的「社群」會被推出畫面點不到。 */
   .mast-links {
+    flex-wrap: wrap;
+    max-width: 100%;
     margin-left: auto;
+    row-gap: 14px;
   }
   .mast-links .mast-extra {
     margin-left: 0;
