@@ -9495,6 +9495,7 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
 /* ---------- 第一次使用的準備面板（setup-panel.js） ----------
  * 左下角，跟導覽邀請卡同一種卡片。準備還在進行時邀請卡先不出來（兩張疊在同一個角落）。 */
 .setup-panel {
+  --setup-ink: color-mix(in oklch, var(--color-pool) 74%, var(--color-ink));
   position: fixed;
   left: calc(var(--space-md) + env(safe-area-inset-left));
   bottom: var(--space-md);
@@ -9504,7 +9505,7 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
   width: min(23rem, calc(100vw - 2 * var(--space-md)));
   max-height: min(70dvh, 34rem);
   overflow: auto;
-  padding: var(--space-sm) var(--space-md) var(--space-md);
+  padding: 0 var(--space-md);
   border: 1px solid var(--color-rule-2);
   border-radius: var(--radius-md);
   background: var(--color-paper-2);
@@ -9515,23 +9516,76 @@ html[data-setup] .tour-offer {
   display: none;
 }
 .setup-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 14px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  min-height: 32px;
-  padding: 0;
+  min-height: 52px;
+  margin-inline: calc(-1 * var(--space-md));
+  padding: 9px var(--space-md);
   border: 0;
-  background: none;
+  background: linear-gradient(115deg, color-mix(in oklch, var(--color-pool) 12%, transparent), transparent 88%), var(--color-paper-2);
   color: var(--color-ink);
   font: inherit;
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
 }
+.setup-title {
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* 一滴墨落在池面。初查時只有來回的光，收到數字才畫有刻度意義的進度。 */
+.setup-drop {
+  display: grid;
+  justify-items: center;
+  color: var(--setup-ink);
+}
+.setup-drop::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 1px 80% 70% 80%;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 36% 66%, var(--color-paper-2) 9%, transparent 15%), currentColor;
+}
+.setup-drop::after {
+  content: "";
+  width: 22px;
+  height: 6px;
+  margin-top: -1px;
+  border: 1.5px solid;
+  border-top-color: transparent;
+  border-radius: 50%;
+}
+.setup-panel[data-phase="ready"] .setup-drop { color: var(--color-good); }
+.setup-panel[data-phase="waiting"] .setup-drop { color: var(--color-ink-2); }
+.setup-panel[data-scanning="1"] .setup-head::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 30%, var(--setup-ink) 50%, transparent 70%) 50% 0 / 200% 100%;
+  animation: setup-shimmer var(--dur-breath) var(--ease-in-out) infinite alternate;
+}
+.setup-list:empty { display: none; }
 .setup-chev {
+  width: 8px;
+  height: 8px;
+  justify-self: center;
+  transform: rotate(45deg);
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  color: var(--color-ink-2);
   transition: rotate var(--dur-short) var(--ease-out);
 }
+.setup-head:hover .setup-chev { color: var(--color-ink); }
 .setup-panel[data-collapsed="true"] .setup-chev {
   rotate: -90deg;
 }
@@ -9540,15 +9594,15 @@ html[data-setup] .tour-offer {
 }
 .setup-list {
   display: grid;
-  gap: var(--space-xs);
   margin: 0;
-  padding: 0;
+  padding: 0 0 6px;
   list-style: none;
 }
 .setup-item {
   display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr);
-  gap: var(--space-xs);
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding-block: 10px;
   align-items: start;
   font-size: var(--text-sm);
 }
@@ -9558,21 +9612,35 @@ html[data-setup] .tour-offer {
   width: 1.25rem;
   height: 1.25rem;
   margin-top: 1px;
+  justify-self: center;
+  background: color-mix(in oklch, var(--color-ink) 7%, transparent);
   border-radius: 50%;
   color: var(--color-ink-2);
   font-size: var(--text-xs);
   font-weight: 700;
 }
-.setup-item[data-state="done"] .setup-icon { color: var(--color-good); }
-.setup-item[data-state="error"] .setup-icon { color: var(--color-accent); }
+.setup-item + .setup-item { border-top: 1px solid var(--color-rule-2); }
+.setup-item[data-state="done"] .setup-icon {
+  color: var(--color-good);
+  background: color-mix(in oklch, var(--color-good) 13%, transparent);
+}
+.setup-item:is([data-state="done"], [data-state="skip"], [data-state="wait"]) .setup-body > b { color: var(--color-ink-2); }
+.setup-item[data-state="error"] .setup-icon,
 .setup-item:is([data-state="ask"], [data-state="restart"]) .setup-icon {
   background: var(--color-accent);
   color: var(--color-accent-ink);
 }
+.setup-item:is([data-state="ask"], [data-state="restart"], [data-state="error"]) {
+  margin: 4px -8px;
+  padding-inline: 8px;
+  border-top-color: transparent;
+  background: color-mix(in oklch, var(--color-accent) 8%, transparent);
+}
 /* 進行中：一圈轉動的弧（減少動態時就是靜止的弧）。 */
 .setup-item[data-state="run"] .setup-icon {
-  border: 2px solid var(--color-rule-2);
-  border-top-color: var(--color-ink);
+  background: none;
+  border: 2px solid color-mix(in oklch, var(--color-pool) 24%, transparent);
+  border-top-color: var(--setup-ink);
   animation: setup-spin var(--dur-develop) linear infinite;
 }
 @keyframes setup-spin {
@@ -9657,7 +9725,7 @@ html[data-setup] .tour-offer {
 .setup-bar {
   position: relative;
   flex: 1;
-  height: 4px;
+  height: 6px;
   border-radius: 4px;
   overflow: hidden;
   background: color-mix(in oklch, var(--color-pool) 14%, transparent);
@@ -9668,7 +9736,7 @@ html[data-setup] .tour-offer {
   border-radius: inherit;
   transform-origin: left;
   transform: scaleX(var(--setup-p));
-  background: linear-gradient(90deg, color-mix(in oklch, var(--color-pool) 50%, transparent), var(--color-pool));
+  background: linear-gradient(90deg, var(--color-pool), var(--setup-ink));
 }
 .setup-bar::after {
   content: "";
@@ -9690,21 +9758,27 @@ html[data-setup] .tour-offer {
   font-style: normal;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: var(--color-pool);
+  color: var(--setup-ink);
 }
+.setup-panel[data-solo-warm="1"] .setup-item { display: block; padding-block: 2px 10px; }
+.setup-panel[data-solo-warm="1"] :is(.setup-icon, .setup-body > b, .setup-pct) { display: none; }
+.setup-panel[data-solo-warm="1"] .setup-meter { margin-top: 8px; }
+.setup-panel[data-solo-warm="1"] .setup-bar { height: 8px; }
 .setup-body {
   display: grid;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .setup-body small {
   color: var(--color-ink-2);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
-/* 等同一件事的併成一行：名字用間隔號隔開（名字裡本身有頓號，例如「敏感、色情卡面」），一個名字不折成兩行。 */
+/* 等同一件事的併成一行，用間隔號隔開。單一名稱超過手機欄寬才換行。 */
 .setup-names > span {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 .setup-names > span + span::before {
   content: "·";
@@ -9720,10 +9794,12 @@ html[data-setup] .tour-offer {
   margin-top: 4px;
 }
 .setup-note {
-  margin: 0;
+  margin: 0 0 12px;
   color: var(--color-ink-2);
   font-size: var(--text-xs);
 }
+.setup-foot { margin-bottom: 12px; }
+.setup-foot[hidden] { display: none; }
 .setup-note:empty {
   display: none;
 }
@@ -9739,6 +9815,7 @@ html[data-setup] .tour-offer {
   /* 收起來只剩標題列：縮成一顆，少蓋一點頁首。 */
   .setup-panel[data-collapsed="true"] {
     width: auto;
+    max-width: calc(100vw - 16px);
   }
   /* 面板在的時候頁面往下讓一格：收起來那一顆不再蓋住標誌和「墨池／疊印台」頁籤（第一次用的人點不到）。 */
   html[data-setup] body {
@@ -9746,6 +9823,7 @@ html[data-setup] .tour-offer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .setup-panel[data-scanning="1"] .setup-head::after,
   .setup-item[data-state="run"] .setup-icon,
   .setup-item:is([data-state="check"], [data-scan]) .setup-icon,
   .setup-item[data-state="check"] .setup-body small,

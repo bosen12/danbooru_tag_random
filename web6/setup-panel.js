@@ -97,6 +97,9 @@ function render(snap) {
         : "偵測中…";
   // 還沒有任何一項有結果（伺服器剛開、開著內建引擎的寬限那幾秒）：標題流光，看得出正在查
   box.dataset.scanning = shown.length ? "" : "1";
+  // 標題已顯示預熱名稱與百分比，單項時只需在下方補上階段和進度條。
+  box.dataset.soloWarm = warm && shown.length === 1 ? "1" : "";
+  box.dataset.phase = !snap.active ? "ready" : waiting ? "waiting" : "active";
   box.dataset.collapsed = collapsed ? "true" : "false";
   // 一列一列比：只有進度字變了（卡面下載 40% → 45%）就只換那行字，不重做整列 ——
   // 以前整個清單重建，旁邊詢問列的「安裝／這次不要」跟著換新，手指按下去的那顆已經不在了。
@@ -287,8 +290,9 @@ function mount() {
       chosen = true;
       setCollapsed(!collapsed);
     } },
+    el("span", { class: "setup-drop", "aria-hidden": "true" }),
     el("b", { class: "setup-title" }),
-    el("span", { class: "setup-chev", "aria-hidden": "true" }, "▾")
+    el("span", { class: "setup-chev", "aria-hidden": "true" })
   );
   box = el("section", { class: "setup-panel", id: "setup-panel", "aria-label": "第一次使用的準備" }, head, list, note, foot);
   document.body.append(box);
