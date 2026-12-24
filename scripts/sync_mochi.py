@@ -146,6 +146,11 @@ TEST_FILES = {
     "test_build_desktop.py": "test_build_desktop.py",
     "test_tag_completer.py": "test_tag_completer.py",
     "test_v72_variety.py": "test_v72_variety.py",
+    # V7.3 避開重複：核心扣分（Python）、hand-memory.js 單元、跨分頁與重開的瀏覽器測試。
+    # web6/hand-memory.js 本身不用列：tracked("web6") 連還沒 commit 的新檔都會搬。
+    "test_v73_variety.py": "test_v73_variety.py",
+    "test_hand_memory.mjs": "test_hand_memory.mjs",
+    "test_v73_browser.mjs": "test_v73_browser.mjs",
     "test_pixai_tagger.py": "test_pixai_tagger.py",
 }
 # 開源版自己的檔：不覆蓋、也不當成「上游已刪」清掉。
