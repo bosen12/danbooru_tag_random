@@ -465,6 +465,11 @@ async function boot() {
     for (const s of back) generator.resume(s);
     for (const s of queued) generator.enqueue(s, { reserved: s.reserved });
     if (queued.length) toast(`接著印剛才排著的 ${queued.length} 張`);
+    // Hires 也一樣：這頁做到一半重新整理的，別的墨池分頁不會替它接（11-27 只修了付印）。
+    for (const s of shots) {
+      const j = s.hiresJob;
+      if (s.status === "done" && j && (!j.owner || j.owner === S.tabId || !held.has(S.ownerLock(j.owner)))) hiresRun.resume(s, j);
+    }
   });
   whenActive(() => whenPrinter("mochi", (first) => {
     printerHere = true;
@@ -3643,6 +3648,8 @@ const generator = createGenerator({
   },
   // 網路斷了：佇列停在原地等，回來就接著印（見 gen.js waitOnline）。
   waiting: (on) => toast(on ? "連不到主機，網路回來就接著印…" : "網路回來了，接著印", { later: true }),
+  // 重印的那張底模已經不在，伺服器換了一顆畫（gen.js 的 finish）。
+  ckptSwapped: (from, to) => toast(`原本的底模 ${modelName(from)} 不在了，這張用 ${modelName(to)} 印`, { later: true }),
   // ComfyUI 沒開、重開中：一樣停在原地等，燈號回綠就接著印（見 gen.js waitComfy）。無限抽不會因此停掉。
   comfyWaiting: (on) => toast(on ? "ComfyUI 連不上，等它開好就接著印…" : "ComfyUI 回來了，接著印", { later: true }),
 });
@@ -3650,6 +3657,7 @@ const generator = createGenerator({
 // Hires：印好的那張放大、重畫細節，做好直接換掉牆上那張（見 hires.js）。
 const hiresRun = createHires({
   origin: "mochi",
+  owner: S.tabId,
   update: (shot) => {
     updateShot(shot);
     // 做完、停掉、做壞了都存一次（做壞的那筆工作編號要從存檔拿掉，不然每次重新整理都再接一次）。
@@ -5100,7 +5108,7 @@ async function drawBatchNow(gen, intent, epoch) {
     if (infinite) loopSent += made.length;
     // 一次按只讓第一張帶著：後面的跟著它的結果走，不用每張都去開一次引擎。
     if (!intent.auto) made[0]._byHand = true;
-    for (const shot of made) if (shots.includes(shot)) generator.enqueue(shot);
+    for (const shot of made) if (shots.includes(shot)) generator.enqueue(shot, { auto: intent.auto });
     // 排進去之後算印過的那一堆：超過 80 張就裁掉最舊的（在跑的不裁）。
     trimWall();
     // 排進佇列之後再存一次：存檔才知道它們還排著（去別頁晃一下回來接著印）。

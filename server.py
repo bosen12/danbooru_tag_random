@@ -3404,7 +3404,11 @@ def prepare_hires(payload: dict) -> tuple[dict, dict]:
     if on_engine and spec.get("mode") == "face":
         raise HiresError(ENGINE_NO_FACE)
     # Anima 沒有這條工作流：先擋下來，不要先去跟 Comfy 要原圖、再上傳。
-    refuse_anima_edit(payload.get("ckpt"))
+    ckpt_name = refuse_anima_edit(payload.get("ckpt"))
+    # 原本那顆真的不在了：換一顆重畫會變成別的畫風，先講清楚，不要默默換（一般生圖照舊退回一顆）。
+    want = str(payload.get("ckpt") or "").replace("/", "\\").split("\\")[-1]
+    if want and want.lower() != str(ckpt_name).replace("/", "\\").split("\\")[-1].lower():
+        raise HiresError(f"這張用的底模 {want} 不在了，換別顆重畫畫風會不一樣，先不做")
     positive = str(payload.get("positive") or "").strip()
     if not positive:
         raise ValueError("missing positive")
@@ -4279,11 +4283,7 @@ def prepare_workflow(payload: dict):
         values["height"] = height
     ckpt_spec = mapping.get("checkpoint") if isinstance(mapping.get("checkpoint"), dict) else {}
     if (ckpt_spec.get("mode") or "keep") == "control":
-        try:
-            pool, _ = checkpoints_for_ui()
-        except Exception:
-            pool = list_ckpts()
-        values["checkpoint"] = resolve_ckpt(payload.get("ckpt"), pool)
+        values["checkpoint"] = resolve_ckpt(payload.get("ckpt"))
     lora_specs = mapping.get("loras") if isinstance(mapping.get("loras"), list) else []
     lora_mapped = any(isinstance(s, dict) and (s.get("mode") or "keep") == "control" for s in lora_specs)
     if lora_mapped:
@@ -4873,6 +4873,7 @@ def _job(
 
 # 單張圖的上限。超過就報錯收工，免得 Comfy 卡住的時候無限抽整晚空轉。
 GEN_TIMEOUT = float(cfg("comfy.genTimeoutSec", "COMFY_GEN_TIMEOUT", 600))
+SLEEP_GAP = 30.0
 
 # 預覽幀最短間隔（秒）。ComfyUI 每一步都送一張全尺寸預覽（1024² 的 JPEG 約 77 KB，
 # 包成 base64 約 100 KB），25 步就是 2.5 MB —— 比成品原圖還大。本機無所謂，
@@ -5113,7 +5114,8 @@ def gen_via_ws(width: int, height: int, seed: int, positive: str, wf: dict, hire
             now = time.time()
             if now - (started_at if started_at is not None else seen_at) >= GEN_TIMEOUT:
                 # 還沒開始畫：判逾時前再問一次佇列（GEN_TIMEOUT 設得比 QUEUE_CHECK_EVERY 短也一樣），還在排隊就續命。
-                image = check_queue() if started_at is None else None
+                # 已經在畫的也先看一次畫好了沒（電腦剛睡醒、通知漏掉）。
+                image = check_queue() if started_at is None else completed_image()
                 if image:
                     settled = True
                     yield ("done", _job(seed, width, height, positive, image, ckpt, hires))
@@ -5133,9 +5135,18 @@ def gen_via_ws(width: int, height: int, seed: int, positive: str, wf: dict, hire
             if now - beat >= 5:
                 beat = now
                 yield ("ping", {"waited": round(now - t0, 1)})
+            # 收一則最多等 2 秒：等了 30 秒以上是電腦睡著了，睡著的時間不算進逾時。
+            waiting_from = time.time()
             try:
                 ws.sock.settimeout(2.0)
-                op, data = ws.recv()
+                try:
+                    op, data = ws.recv()
+                finally:
+                    napped = time.time() - waiting_from
+                    if napped >= SLEEP_GAP:
+                        seen_at += napped
+                        if started_at is not None:
+                            started_at += napped
             except socket.timeout:
                 image = completed_image() if time.time() - last_history >= 2 else None
                 if image:
@@ -8669,13 +8680,26 @@ def explicit_unet(name: str | None) -> str | None:
     return prompt_formats.UNET_PREFIX + "\\".join(parts)
 
 
+def _comfy_ckpt(raw: str) -> str:
+    """被偏好路徑濾掉、ComfyUI 其實有的底模：照用。先比完整路徑，再比檔名（只有一顆同名才算）。沒有回空字串。"""
+    try:
+        names = [str(n).replace("/", "\\") for n in models_from_comfy("checkpoints")]
+    except Exception:
+        return ""
+    if raw in names:
+        return raw
+    same = [n for n in names if n.split("\\")[-1] == raw.split("\\")[-1]]
+    return same[0] if len(same) == 1 else ""
+
+
 def resolve_ckpt(name: str | None, items: list | None = None) -> str:
     """Allow names from the provided list (local folder or Comfy object_info).
 
     空清單代表「沒有白名單、但檔名仍要安全」——遠端 Comfy 的 extra_model_paths
     不會出現在本機 checkpointDir 裡，不能因此退回作者機器的預設檔名。
     """
-    if items is None:
+    from_ui = items is None
+    if from_ui:
         try:
             items, _ = checkpoints_for_ui()
         except Exception:
@@ -8717,7 +8741,9 @@ def resolve_ckpt(name: str | None, items: list | None = None) -> str:
         return allowed[parts[-1]]
     if not allowed:
         return raw
-    return allowed.get(fallback, fallback)
+    # 不在清單裡：可能只是被偏好路徑濾掉（換過路徑之後重印舊圖），ComfyUI 有就照用，不要默默換別顆。
+    found = _comfy_ckpt(raw) if from_ui else ""
+    return found or allowed.get(fallback, fallback)
 
 
 def ckpt_preview_path(fn: str, root: Path | None = None) -> Path | None:

@@ -961,6 +961,7 @@ POS 複製好了|Prompt copied
 墨池的作品冊：收藏的成品一張張攤開，點一張看大圖、用了哪些牌，把那組牌帶回墨池再印。|Browse saved images, inspect their cards, and reuse recipes in Ink Pool.
 貼上一段提示詞，詞庫有的變成牌（電腦上也可以在空白處直接按 Ctrl+V）|Paste a prompt to find matching cards · Ctrl+V on the workbench also works
 讀不到詞庫。請用 start-web6.bat 開，而不是直接點 HTML。|Could not load the card library. Launch start-web6.bat to start the server.
+連不到主機，網路回來就接回這張|Can’t reach the host; this image reconnects when the network is back
 連不到主機，網路回來就接著印…|Disconnected. Generation will resume when the connection returns…
 網路回來了，接著印|Reconnected · Resuming generation
 連線中途斷了|Connection interrupted
@@ -3520,6 +3521,8 @@ Hires 深度 {0}×|Detailed upscale {0}×
 {0}跟「{1}」不是同一個時代，先拿下來了|Removed {0}: different era from “{1}”
 （還有 {0} 組）|({0} more conflicts)
 「{0}」跟「{1}」同時成立不了，引擎會摘掉其中一個{2}|“{0}” conflicts with “{1}”. The engine will remove one{2}.
+原本的底模 {0!} 不在了，這張用 {1!} 印|The original checkpoint {0!} is gone; this image used {1!}
+這張用的底模 {0!} 不在了，換別顆重畫畫風會不一樣，先不做|The checkpoint this image used, {0!}, is gone. Another one would change the style, so nothing was done
 Hires 好了：{0}×{1}|Upscale ready · {0}×{1}
 找不到「{0}」。|No match for “{0!}”.
 頻道最多 {0} 個|Up to {0} channels

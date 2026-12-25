@@ -224,3 +224,24 @@ const t={positive:'x',image:'/base',width:1024,height:1024};assert.equal(runner.
 const u={positive:'x',image:'/base',width:1024,height:1024};assert.equal(runner.resume(u,saved),true);assert.equal(enq[1]._reserved,'fresh-0');assert.equal(enq[1].seed,saved.seed);assert.equal(u.hi.status,'queued');});
 // 第五輪 Astra：別的分頁開的 Hires（這頁手上沒有那個工作），按停要照伺服器的工作編號停掉，不是只清掉狀態。
 test('stopping a hires started in another tab cancels it on the server',async()=>{const hires=await moduleOf('web6/hires.js',`const el=()=>{}; const currentHiresSampling=()=>({}); const createGenerator=h=>globalThis.hiresGenerator(h);\n`);const sent=[];globalThis.hiresGenerator=()=>({enqueue(){},cancelOne(){sent.push('local');},cancelRemote:(job,pid)=>sent.push([job,pid])});const runner=hires.createHires({update(){}});const target={positive:'x',image:'/base',hi:{task:'other-tab',job:'J1',promptId:'P1',status:'running'}};runner.cancel(target);assert.deepEqual(sent,[['J1','P1']]);assert.equal(target.hi,null);});
+
+// 2026-12-25：一次 1 張的無限抽，每輪都是新的 pump：送出就失敗的要數得到三張。人按的、Hires 每次重新數。
+const failing = () => { globalThis.fetch = async () => new Response(JSON.stringify({ error: 'x' }), { status: 400 }); };
+test('auto rounds of one shot stop after three straight failures, manual ones never add up', async () => {
+  failing(); let sent = 0, stopped = 0, gen, end; const ended = new Promise((r) => (end = r));
+  const next = (auto) => { sent++; gen.enqueue({ positive: 'x', seed: sent }, { auto }); };
+  gen = createGenerator({ payload: () => ({}), update() {}, stopped() { stopped++; end(); }, idle() { if (!stopped && sent < 12) setTimeout(() => next(true), 0); else end(); } });
+  next(false); await ended; assert.equal(sent, 3); assert.equal(stopped, 1);
+  let by = 0, stop2 = 0, idle2; gen = createGenerator({ payload: () => ({}), update() {}, stopped() { stop2++; }, idle: () => idle2() });
+  for (; by < 5; by++) { const w = new Promise((r) => (idle2 = r)); gen.enqueue({ positive: 'x', seed: by }); await w; }
+  assert.equal(stop2, 0);
+});
+test('a checkpoint the server swapped is written back and announced once; a moved folder is not a swap', async () => {
+  const said = []; const make = async (ckpt, got) => { let idle; const w = new Promise((r) => (idle = r)); const s = { positive: 'x', seed: 1, ckpt };
+    globalThis.fetch = async () => new Response('event: done\ndata: ' + JSON.stringify({ image: '/i', ckpt: got }) + '\n\n', { headers: { 'X-Gen-Job': 'j' } });
+    const gen = createGenerator({ payload: () => ({}), update() {}, idle, ckptSwapped: (a, b) => said.push([a, b]) }); gen.enqueue(s); await w; return s.ckpt; };
+  assert.equal(await make('A/gone.safetensors', 'Illu/wai.safetensors'), 'Illu/wai.safetensors');
+  assert.equal(await make('A/wai.safetensors', 'Illu/WAI.safetensors'), 'A/wai.safetensors');
+  assert.equal(await make(null, 'Illu/wai.safetensors'), null);
+  assert.deepEqual(said, [['A/gone.safetensors', 'Illu/wai.safetensors']]);
+});
