@@ -111,7 +111,8 @@ test("free mode: activity switched off by hand is not added, merely unlit still 
       if (seed <= 8) assert.equal(draw(old, seed).positive, d.positive, `${rating} old settings seed ${seed}`);
     }
     assert.ok(before >= 20, `${rating}: unset still adds activities ${before}/36`);
-    assert.ok(after <= 2, `${rating}: switched off ${after}/36`);
+    // 附帶帶進來的偶爾還是有：全年齡 1500 張 50 張（3.3%），2026-12-25 分級補漏後 64 張（4.3%），差在誤差內；36 張只看得出「很少」。
+    assert.ok(after <= 4, `${rating}: switched off ${after}/36`);
     assert.ok(fullShut >= full, `${rating}: full hands ${fullShut} vs ${full}`);
     // 自己放的活動、睡覺照樣在；選格（姿勢 1～4）照選到的格子，不看這個。
     assert.ok(acts(draw(shut, 3, ["1girl", "reading"])).some((it) => it.tag === "reading"));
@@ -523,8 +524,9 @@ test("Sol round 13: random restore keeps a short candidate list, extras only lea
   // 注意這條只守「先帶進來的道具有算進場景」：尺度格補足在場景補完之後才加拿東西的姿勢，那時帶進來的道具
   // 會讓場景超過 6 張（舊引擎 60 個 seed 有 34 個超過、新的 25 個），那是另一件事。
   // 2026-12-22 詞庫更新後 seed 3 不再抽到鐵鎚，改用 seed 10（超過 6 張的仍是 60 個裡 25 個，行為沒變）。
-  const d2 = draw(hold, 10, ["1girl", "1boy"]);
-  assert.ok(d2.sections.env.includes("hammer") && d2.sections.pose.includes("holding hammer"), d2.sections.env.join());
+  // 2026-12-25 igote、iei 換分組後候選池位移，改用 seed 8（拿刀帶進刀；60 個 seed 裡 28 個超過 6 張，跟之前的 25 個差不多，行為沒變）。
+  const d2 = draw(hold, 8, ["1girl", "1boy"]);
+  assert.ok(d2.sections.env.includes("knife") && d2.sections.pose.includes("holding knife"), d2.sections.env.join());
   assert.equal(d2.sections.env.length, 6, d2.sections.env.join());
   assert.equal(eng.heatCellCount(lex, d2.positive.split(", "), "tease", eng.heatSubsOf(hold, "tease")), 3);
 });

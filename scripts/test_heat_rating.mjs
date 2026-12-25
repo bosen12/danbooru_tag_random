@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { heatBlockedByRating } from "../web/scene-policy.js";
-import { ratingOf } from "../web/rules/rating.js";
+import { ratingBlocked, ratingOf } from "../web/rules/rating.js";
 import { effectiveHeats, withEffectiveHeats } from "../web/draw-with-seed.js";
 
 const eng = await import("../web/engine.js");
@@ -43,4 +43,22 @@ test("shownHeat follows the pose cards actually sent", () => {
   const nh = eng.drawOne(lex, settings, new Set(["no humans"]), new Set(), eng.mulberry32(3), 3);
   assert.ok("shownHeat" in nh);
   assert.equal(nh.shownHeat, eng.shownHeatOf(lex, nh.positive.split(", ")));
+});
+
+// 2026-12-25 分級名單補漏：同族（單數、另一款）已在名單上的，款式版也要擋；字面誤傷的要放回來。
+test("rating lists cover the whole family and spare harmless look-alikes", () => {
+  const find = (tag) => data.tags.find((t) => t.tag === tag);
+  const blocked = (tag, rating) => {
+    assert.ok(find(tag), `${tag} 不在詞庫`);
+    return ratingBlocked(find(tag), rating);
+  };
+  for (const tag of ["black pasties", "cross pasties", "heart pasties", "star pasties", "ball gag", "gagged", "cloth gag", "clitoris piercing", "bikini bottom only"]) {
+    assert.ok(blocked(tag, "general") && blocked(tag, "sensitive") && !blocked(tag, "explicit"), tag);
+  }
+  for (const tag of ["shorts around one leg", "sexual harassment", "convenient arm", "shibari", "armbinder", "saliva trail"]) {
+    assert.ok(blocked(tag, "general") && !blocked(tag, "sensitive"), tag);
+  }
+  for (const tag of ["cumulonimbus cloud", "mixed-sex combat", "sleeve garter", "arm garter"]) {
+    assert.ok(!blocked(tag, "general") && !blocked(tag, "sensitive"), tag);
+  }
 });

@@ -43,7 +43,7 @@ const lex = indexLexicon(data);
 /** 嚴格白天：畫面明確是白天。 */
 const DAY = ["day", "sunrise", "sunlight", "sunbathing", "blue sky", "orange sky"];
 /** 嚴格夜側：畫面明確是夜晚。 */
-const NIGHT = ["night", "starry sky", "moonlight", "market stall"];
+const NIGHT = ["night", "starry sky", "moonlight"];
 /** 日夜過渡：兩側都相容，刻意不參與硬互斥（Codex 2026-09-13）。 */
 const TWILIGHT = ["sunset", "dusk"];
 

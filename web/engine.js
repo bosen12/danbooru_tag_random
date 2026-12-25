@@ -540,7 +540,7 @@ const DAY_MARK = new Set([
   // 2026-10-24 第四輪：早晨。以前不在這張表，預設 1500 張有十幾張早晨配月光、星空。
   "morning",
 ]);
-const NIGHT_MARK = new Set(["night", "starry sky", "moonlight", "market stall", "crescent moon", "star (sky)"]);
+const NIGHT_MARK = new Set(["night", "starry sky", "moonlight", "crescent moon", "star (sky)"]);
 // 這些光源本身就交代了「天是暗的」：篝火、火把、燭光、油燈、街燈。
 // 它們不在 NIGHT_MARK 裡，因為 NIGHT_MARK 的成員彼此互斥（一張圖只能有一個
 // 夜的講法），而光源是另一個槽，可以和 night 並存 —— 只是不能和白天並存。
@@ -6333,7 +6333,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (item.tag === "convenient hair" && !askedFor && !hasUsed((t) => FULL_NUDE.has(t))) return false;
     // 只有「嚴格白天」和「嚴格夜側」互斥，而且兩邊對稱。
     // sunset / dusk 是日夜過渡，兩側都相容，刻意不參與這條硬擋 —— 黃昏看見星星或
-    // 月光本來就合理，夜市在日落時分開張也是。它們和 day / night 同屬 day_night
+    // 月光本來就合理。它們和 day / night 同屬 day_night
     // 互斥，該擋的那一半互斥系統已經擋掉了。
     if (NIGHT_MARK.has(item.tag) && hasUsed((t) => DAY_MARK.has(t))) return false;
     if (DAY_MARK.has(item.tag) && hasUsed((t) => NIGHT_MARK.has(t))) return false;

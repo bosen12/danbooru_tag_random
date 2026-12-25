@@ -1151,6 +1151,22 @@ export const SEARCH_WORDS = {
   "比愛心": ["heart hands", "finger heart"],
   "平口": ["strapless", "tube top"],
   "頭髮亂": ["messy hair"],
+
+  // 2026-12-25 改過中文名的牌，舊名照樣找得到。
+  "夜市": ["market stall", "night"],
+  "斗篷": ["cloak", "cape"],
+  "披風": ["cape", "cloak"],
+  "手鍊": ["bracelet"],
+  "大腸圈": ["scrunchie", "hair scrunchie"],
+  "火光": ["fire"],
+  "睡袍": ["nightgown"],
+  "腕環": ["wrist cuffs"],
+  // 角色的名字剛好是這個詞（名字後面加了作品名）：先排一般的牌。
+  "死神": ["shinigami"],
+  "小紅帽": ["little red riding hood (grimm) (cosplay)"],
+  "暗精靈": ["dark elf"],
+  "飛龍": ["wyvern"],
+  "扶桑": ["hibiscus"],
 };
 
 /**
