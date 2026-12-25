@@ -2461,7 +2461,12 @@ const ALBUM_FIXTURE = [
       ok("新手導覽：頂欄「教學」右邊的「導覽」，四個房間各自一步一步（亮出目標、文字小視窗、要動手的步驟做到才往下、找不到目標就略過、手機另一套步驟）；第一次來邀請一次（自動化測試不出現）；導覽層不被彈窗設成 inert（web6、web7）",
         (() => {
           // 2026-12-15 web6 桌面頂欄把教學那幾顆收成「學習」「社群」兩個選單（窄畫面照舊攤開）；web7 一直攤開。其他一字不差。
-          const [t6, t7] = ["web6", "web7"].map((d) => readFileSync(join(ROOT, d, "tour.js"), "utf8").replace(/\r\n/g, "\n"));
+          // 2026-12-25 web6 選單每一列有圖示和說明：圖示、列的那段只有 web6 有，先拿掉再比。
+          const [full, t7] = ["web6", "web7"].map((d) => readFileSync(join(ROOT, d, "tour.js"), "utf8").replace(/\r\n/g, "\n"));
+          const rowsAt = full.indexOf("\nconst icon = (paths) =>");
+          const rowsEnd = full.indexOf("\n};\n", rowsAt) + 4;
+          if (rowsAt < 0 || rowsEnd < rowsAt) return false;
+          const t6 = full.slice(0, rowsAt) + full.slice(rowsEnd);
           const from = t6.indexOf("    const items = [intro, learn, b, arch]");
           const tail = "      layout();\n    }\n";
           const to = t6.indexOf(tail, from) + tail.length;
