@@ -571,6 +571,46 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == AI fill: avoid repeats (V7.3 hand memory) ==
+call node scripts\test_hand_memory.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_v73_browser.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == AI fill: V7.3 variety ==
+call %PY% scripts\test_v73_variety.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == AI fill: core ==
+call %PY% scripts\test_tag_completer.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == AI fill: V7.2 variety, replay page ==
+call %PY% scripts\test_v72_variety.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call %PY% scripts\test_fill_replay.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == PixAI tagger ==
+call %PY% scripts\test_pixai_tagger.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == card decks ==
 %PY% scripts\test_card_decks.py
 if errorlevel 1 (
