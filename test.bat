@@ -136,6 +136,16 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+call node scripts\test_slot_subs.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_slot_subs_browser.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 call node scripts\test_heat_subs_data.mjs
 if errorlevel 1 (
   pause

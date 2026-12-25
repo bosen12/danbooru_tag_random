@@ -72,6 +72,8 @@ TEST_FILES = {
     "test_card_groups.py": "test_card_groups.py",
     "test_data_import.py": "test_data_import.py",
     "test_card_groups_engine.mjs": "test_card_groups_engine.mjs",
+    "test_slot_subs.mjs": "test_slot_subs.mjs",
+    "test_slot_subs_browser.mjs": "test_slot_subs_browser.mjs",
     "test_character_groups.mjs": "test_character_groups.mjs",
     "test_motion_runtime.mjs": "test_motion_runtime.mjs",
     "test_batch.mjs": "test_web6_batch.mjs",
