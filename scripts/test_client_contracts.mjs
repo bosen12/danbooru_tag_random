@@ -2366,9 +2366,9 @@ const ALBUM_FIXTURE = [
         (() => {
           const src = readFileSync(join(ROOT, "web6", "decks.js"), "utf8");
           const fn = src.match(/export function freeName\(base, decks\) \{[\s\S]*?\n\}/)[0].replace("export ", "");
-          const freeName = new Function(fn + "; return freeName;")();
+          const freeName = new Function("english", fn + "; return freeName;")(false), freeNameEn = new Function("english", fn + "; return freeName;")(true);
           const ds = [{ name: "紅髮・和服・站姿" }, { name: "紅髮・和服・站姿（2）" }];
-          return freeName("紅髮・和服・站姿", ds) === "紅髮・和服・站姿（3）" && freeName("黑髮", ds) === "黑髮" &&
+          return freeName("紅髮・和服・站姿", ds) === "紅髮・和服・站姿（3）" && freeName("黑髮", ds) === "黑髮" && freeNameEn("rain, night", [{ name: "rain, night" }]) === "rain, night (2)" &&
             // 第六輪：有取名才找同名的那一組（帶開面板時看到的版本）；沒取名、另存都接編號。
             src.includes("const hit = target || (!asCopy && typed ? available.find((d) => d.name === typed) : null);") && src.includes("const n = asCopy || !typed ? freeName(base, available) : base;");
         })());

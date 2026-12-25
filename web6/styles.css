@@ -3123,6 +3123,18 @@ html[data-go-float] .wall-busy {
   font-size: var(--text-xs);
   white-space: nowrap;
 }
+/* 手機：這行字太長（等 ComfyUI、無限抽、英文）就折成兩行，不把整頁撐寬；兩行也不比旁邊的鈕高。 */
+@media (max-width: 40rem) {
+  .wall-busy-text {
+    white-space: normal;
+    line-height: 1.25;
+    text-align: right;
+  }
+  .wall-busy > .go-stop,
+  .wall-tools > .wall-cols {
+    flex: none;
+  }
+}
 /* 「成品」那列不換行：說明字放不下就截斷。印的時候右邊多了「印製中…／停」，以前會把整列擠成兩行、整面牆往下跳。 */
 @media (min-width: 40.0625rem) {
   .wall-head {
@@ -5270,7 +5282,7 @@ body[data-dragging="true"] .library[data-over="true"] {
   gap: 4px;
   min-width: 24px;
   height: 24px;
-  padding: 0 6px;
+  padding: 0 9px;
   border: 1px solid var(--color-rule-2);
   border-radius: 999px;
   background: var(--color-paper-2);
@@ -5278,6 +5290,7 @@ body[data-dragging="true"] .library[data-over="true"] {
   font: inherit;
   font-size: 0.72rem;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }

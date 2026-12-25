@@ -329,6 +329,10 @@ ComfyUI 的輸出資料夾裡找不到這張，可能被刪掉了。按「再印
 改設定|Edit
 空著|Empty
 疊上|Layer
+補牌：AI補牌|Smart fill
+貼上：貼上的提示詞|Pasted prompt
+從圖：從圖認出的牌|Cards from an image
+退回：退回自選牌|Back to your picks
 在廢字簍，會跳過|Blocked; will be skipped
 你的牌組|Your decks
 長按一張牌放開，可以看它的說明。|Long press a card and release to view details.
@@ -2528,6 +2532,24 @@ API 金鑰缺少、無效或權限不足。請檢查助理設定。|The API key 
 跟墨池伺服器連不上。請確認墨池開著再試。|Can't reach the Ink Pool server. Make sure Ink Pool is open, then try again.
 請填入有效的 API Base URL，網址裡不能帶金鑰或查詢參數。|Enter a valid API base URL. Don't put a key or a query in it.
 API Base URL 請填 HTTP 或 HTTPS 網址，網址裡不能帶帳密。|The API base URL needs to be http or https, with no username or password in it.
+API 金鑰的格式有誤，請重新貼上。|The API key isn't in a valid format. Paste it again.
+聊天需要有效的系統提示、工具清單和至少一則訊息。|A chat needs a valid system prompt, a tool list and at least one message.
+聊天工具的定義不完整，請重新開啟聊天室再試。|The chat tool definitions are incomplete. Reopen the chat and try again.
+聊天訊息缺少有效內容。|A chat message has no valid content.
+聊天記錄裡有對不上的工具結果。請清除對話後再試。|The chat history has a tool result that doesn't match any call. Clear the chat and try again.
+聊天記錄裡有不完整的工具呼叫。|The chat history has an incomplete tool call.
+聊天記錄裡有不完整或重複的工具呼叫。|The chat history has an incomplete or duplicate tool call.
+聊天記錄裡有無效的角色或缺少工具結果。|The chat history has an invalid role or a missing tool result.
+聊天記錄裡缺少工具結果。請清除對話後再試。|The chat history is missing a tool result. Clear the chat and try again.
+聊天內容有無法讀取的字元或數值。|The chat contains characters or numbers that can't be read.
+模型的回應太長，請縮短問題後再試。|The model's reply was too long. Shorten the question and try again.
+模型送來的工具參數讀不懂，請重試。|Couldn't read the tool arguments the model sent. Try again.
+模型提出了未定義或重複的工具呼叫，請重試。|The model made an unknown or duplicate tool call. Try again.
+找不到所選的 CLI。請重新偵測或改用 API。|Couldn't find the selected CLI. Detect again, or use an API instead.
+CLI 回傳的工具參數需要是 JSON 物件。|The tool arguments from the CLI must be a JSON object.
+CLI 回傳的內容太長，請縮短問題後再試。|The CLI's reply was too long. Shorten the question and try again.
+請先在助理設定選擇一個模型連線。|Choose a model connection in the assistant settings first.
+請先在助理設定選擇或填寫模型名稱。|Choose or enter a model name in the assistant settings first.
 請選擇助理的連線方式。|Choose how the assistant connects.
 請選擇支援的模型供應商。|Choose a supported model provider.
 助理設定檔的格式有誤，請先檢查存檔。|The assistant settings file isn't valid. Check the saved file.
@@ -2811,11 +2833,12 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 目前條件下沒有更合拍且不衝突的補牌|No matching non-conflicting cards for current filters
 補入|Add
 沒有可以補入的|Nothing to add
+跳過|Skip
 補牌跳過清單|Smart fill skip list
 補牌跳過清單：點開後可從字盒大量連點加入不算與跳過的卡牌（只影響AI補牌，不進廢字簍）|Smart fill skip list: click cards in the library to bulk-add excluded cards (Smart fill only; does not affect Blocked cards)
 不算／跳過|Skipped cards
-點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）|Click cards in the library to bulk-skip them; click again to remove (Smart fill only)
-還沒加入跳過的牌。直接點左邊字盒的牌即可連續加入。|No skipped cards yet. Click cards in the library to add them continuously.
+點字盒裡的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）|Click cards in the library to bulk-skip them; click again to remove (Smart fill only)
+還沒加入跳過的牌。直接點字盒裡的牌即可連續加入。|No skipped cards yet. Click cards in the library to add them continuously.
 全部清空|Clear all
 抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒。補哪種花色、穩健或語境都照合成池的「AI補牌」，張數在這裡另外選|When drawing or generating, pair with local AI to randomly fill coherent cards per image (pool stays untouched), choosing AI-first or Engine-first. Suit and style follow Smart Fill in the pool; the count is set here
 AI補牌順序|Smart fill order
@@ -3570,6 +3593,8 @@ Hires 好了：{0}×{1}|Upscale ready · {0}×{1}
 缺 {0}：ComfyUI 在別台電腦，請在那台裝 Impact Pack、Impact Subpack 和 face_yolov8m.pt|Missing {0}. ComfyUI runs on another computer: install Impact Pack, Impact Subpack and face_yolov8m.pt there.
 跟 ComfyUI 要 FaceDetailer 的欄位失敗：{0}|Could not read FaceDetailer inputs from ComfyUI: {0!}
 印製中，還有 {0} 張|Generating · {0} remaining
+等 ComfyUI 開好，還有 {0} 張|Waiting for ComfyUI · {0} left
+等 ComfyUI・還有 {0} 張|Waiting for ComfyUI · {0} left
 牌 · {0}|Cards · {0}
 拖進合成池就釘住，丟進廢字簍就封鎖|Drag to pin or block
 點牌：放進合成池或丟進廢字簍|Tap a card to pin or block it
@@ -3610,7 +3635,7 @@ Discord 設定（自動傳送{0}）|Discord settings (auto sharing {0})
 試印 {0}：{1}|Proof {0} · {1}
 沒進這張：{0}|Not included: {0}
 缺 {0}|Missing {0}
-，有 {0} 張你的牌沒進去| · {0} pinned cards excluded
+有 {0} 張你的牌沒進去|{0} pinned cards excluded
 收起{0}的影子|Collapse {0} additions
 再看 {0} 張引擎補的{1}|Show {0} more {1} additions
 {0}（{1}）：你的 {2} 張{3}|{0} ({1}) · {2} pinned{3}
@@ -3932,6 +3957,15 @@ AI補牌不補「{0}」（點一下打開）|Smart Fill skips “{0}” (click t
 換成從圖認出的牌|Replaced with the cards from the image
 換成從圖認出的牌（{0} 張這一級出不了或在廢字簍，先跳過）|Replaced with the cards from the image ({0} unavailable or blocked cards skipped)
 換成牌組「{0}」|Replaced with deck “{0!}”
+換成原本自選的 {0} 張|Back to your {0} cards
+換成原本自選的 {0} 張（{1} 張這一級出不了或在廢字簍，先跳過）|Back to your {0} cards ({1} unavailable or blocked cards skipped)
+補牌：AI補牌，疊上{0}|Smart fill · Layered {0}
+貼上：貼上的提示詞，疊上{0}|Pasted prompt · Layered {0}
+從圖：從圖認出的牌，疊上{0}|Cards from an image · Layered {0}
+退回：退回自選牌，疊上{0}|Back to your picks · Layered {0}
+牌組：{0}|Deck: {0!}
+撤回：牌組：{0}（Z）|Undo · Deck: {0!} (Z)
+重做：牌組：{0}（Ctrl Shift Z）|Redo · Deck: {0!} (Ctrl Shift Z)
 換成牌組「{0}」（{1} 張這一級出不了或在廢字簍，先跳過）|Replaced with deck “{0!}” ({1} unavailable or blocked cards skipped)
 {0}補哪幾格|{0} slots
 {0}導覽・{1} / {2}|{0} tour · {1} / {2}

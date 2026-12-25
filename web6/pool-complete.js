@@ -103,11 +103,11 @@ const SEC_SHORT = {
 };
 
 const SEC_SHORT_EN = {
-  env: "Env",
-  clothing: "Wear",
+  env: "Scene",
+  clothing: "Clothing",
   pose: "Pose",
-  feature: "Look",
-  subject: "Subj",
+  feature: "Appearance",
+  subject: "Cast",
 };
 
 // 沒算成的三種：標題那行、底下說明。跟「尚未安裝本機補牌模型」分開。
@@ -232,16 +232,7 @@ export function openPoolComplete(
     return nameOf({ tag, zh: "" });
   };
 
-  const skipIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  skipIcon.setAttribute("viewBox", "0 0 16 16");
-  skipIcon.setAttribute("width", "12");
-  skipIcon.setAttribute("height", "12");
-  skipIcon.setAttribute("fill", "none");
-  skipIcon.setAttribute("stroke", "currentColor");
-  skipIcon.setAttribute("stroke-width", "2");
-  skipIcon.setAttribute("stroke-linecap", "round");
-  skipIcon.setAttribute("aria-hidden", "true");
-  skipIcon.innerHTML = '<path d="M4 4l8 8M12 4l-8 8"/>';
+  // 直接寫「跳過」：以前是一個叉，放在面板右上角誰都當成關閉（2026-12-25）。
   const skipCountEl = el("b", { class: "aif-skip-n", hidden: true }, "0");
   const skipBtn = el(
     "button",
@@ -253,7 +244,7 @@ export function openPoolComplete(
       title: t("補牌跳過清單：點開後可從字盒大量連點加入不算與跳過的卡牌（只影響AI補牌，不進廢字簍）"),
       onclick: () => setSkipEditing(!skipEditing),
     },
-    skipIcon,
+    el("span", {}, t("跳過")),
     skipCountEl
   );
   const skipClearBtn = el(
@@ -279,7 +270,7 @@ export function openPoolComplete(
   );
   const skipTitleCount = el("b", {}, "0");
   const skipChips = el("div", { class: "aif-skip-chips", role: "list" });
-  const skipEmpty = el("p", { class: "aif-skip-empty" }, t("還沒加入跳過的牌。直接點左邊字盒的牌即可連續加入。"));
+  const skipEmpty = el("p", { class: "aif-skip-empty" }, t("還沒加入跳過的牌。直接點字盒裡的牌即可連續加入。"));
   const skipDrawer = el(
     "div",
     { class: "aif-skip-drawer", hidden: true },
@@ -289,7 +280,7 @@ export function openPoolComplete(
       el("span", { class: "aif-skip-title" }, t("不算／跳過"), " ", skipTitleCount),
       el("span", { class: "aif-skip-acts" }, skipClearBtn, skipDoneBtn)
     ),
-    el("p", { class: "aif-skip-hint" }, t("點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）")),
+    el("p", { class: "aif-skip-hint" }, t("點字盒裡的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）")),
     skipChips,
     skipEmpty
   );
@@ -607,7 +598,7 @@ export function openPoolComplete(
         : `看池中 ${meta.poolCount} 張牌${oovTxt}推演${msTxt ? ` · ${msTxt}` : ""} · 點單張立刻補入`;
     } else {
       sub.textContent = english
-        ? `Starter picks for current heat${msTxt ? ` · ${msTxt}` : ""}`
+        ? `Starter picks from popular cards${msTxt ? ` · ${msTxt}` : ""}`
         : `依目前熱度推薦起手牌${msTxt ? ` · ${msTxt}` : ""}`;
     }
   }

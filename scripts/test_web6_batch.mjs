@@ -67,7 +67,7 @@ function harness() {
     t: s => s, cue() {}, refuse() {}, toast() {}, clearSafelight() {}, sfx: { deal() {}, roll() {} }, recordUses() {}, tagsOfPositive: () => [],
     shotNode: shot => ({ id: shot.id, querySelector: () => null }), enter() {}, trimWall() {},
     S: { saveShots() {} }, generator: { busy: false, pending: 0, enqueue: shot => sent.push(shot.id), stop() {} }, renderGoBar() {}, reducedMotion: () => false, DUR: { micro: 120, short: 220 }, CURVE: {}, css: () => "ease",
-    looping: false, infinite: false, hand: null, seedNode: null, discord: null, weights: new Map(), wallBusy,
+    looping: false, infinite: false, comfyHeld: false, hand: null, seedNode: null, discord: null, weights: new Map(), wallBusy,
     // 無限抽「印幾張停」（ui.loopMax，0＝不限）：這裡不限。
     ui: { loopMax: 0 }, loopSent: 0, loopMaxPicker: () => ({}),
     autoAiFillBar: () => null, autoAiFillHintText: () => "",
@@ -569,6 +569,20 @@ test("the actual idle-page Stop button cancels preparation before generation", a
   await h.drain(); await pending;
   assert.equal(h.sent.length, 0);
   assert(!!!findText(h.wallBusy.children, "停"));
+});
+
+test("waiting for ComfyUI is not reported as printing", () => {
+  const h = harness(); h.wireControls();
+  Object.assign(h.ctx.generator, { busy: true, pending: 3 });
+  const said = () => h.ctx.goStatusText(true);
+  assert.equal(said(), "印製中，還有 3 張");
+  h.ctx.comfyHeld = true;
+  assert.equal(said(), "等 ComfyUI 開好，還有 3 張");
+  h.ctx.renderWallBusy();
+  const key = h.wallBusy.dataset.key;
+  h.ctx.comfyHeld = false;
+  h.ctx.renderWallBusy();
+  assert.notEqual(h.wallBusy.dataset.key, key, "the status line repaints when ComfyUI comes back");
 });
 
 test("the actual Escape handler cancels an idle-page draw round", async () => {

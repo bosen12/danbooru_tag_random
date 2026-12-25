@@ -2080,7 +2080,8 @@ function renderTrials() {
     });
     n.node.setAttribute(
       "aria-label",
-      `${translate(`試印 ${t.letter}：引擎補 ${t.extra.length} 張，${ERA_ZH[t.era] || ""}${t.missing.length ? `，有 ${t.missing.length} 張你的牌沒進去` : ""}${p ? `，${previewState(p)}` : ""}`)} · ${summary.map(x => `${translate(x.kind)}: ${translate(x.label)}${reference.get(x.kind) !== x.tag ? ` (${translate("與已選試印不同")})` : ""}`).join(", ")}`
+      // 一段一段翻再接：整句的組合太多種，字典對不上，英文版會露出「現代，印製中 0%」。
+      `${[`試印 ${t.letter}：引擎補 ${t.extra.length} 張`, ERA_ZH[t.era], t.missing.length ? `有 ${t.missing.length} 張你的牌沒進去` : "", p ? previewState(p) : ""].filter(Boolean).map((x) => translate(x)).join(english ? " · " : "，")} · ${summary.map(x => `${translate(x.kind)}: ${translate(x.label)}${reference.get(x.kind) !== x.tag ? ` (${translate("與已選試印不同")})` : ""}`).join(", ")}`
     );
   });
   rowMove.done();
@@ -5095,7 +5096,7 @@ function wireChrome() {
       applyDeck({ name: "退回自選牌", tags: anchors, weights: aw }, null, {
         fresh: true,
         kind: "退回",
-        label: english ? `your ${anchors.length} picks` : `原本自選的 ${anchors.length} 張`,
+        label: `原本自選的 ${anchors.length} 張`,
       });
     } else {
       clearBed();

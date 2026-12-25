@@ -170,6 +170,8 @@ let lastBatch = null;
 let groupPicksSync = null;
 // 連線狀態（ping.js）：ok／comfy（ComfyUI 沒開）／net（連不到主機）。抽牌列的狀態字用，跟疊印台付印鈕底下那行一樣先說。
 let linkNow = "ok";
+// 佇列正停著等 ComfyUI 開好（gen.js 的 waitComfy）：狀態字寫「等 ComfyUI」，不寫「印製中」。不看 linkNow：燈號 6～15 秒才探一次，會慢半拍。
+let comfyHeld = false;
 let stopAsked = false;
 // 無限抽印完一輪、還沒排下一輪的那一小段空檔：照樣算「在忙」，「停」不能在這時候閃掉。
 let looping = false;
@@ -3656,7 +3658,14 @@ const generator = createGenerator({
   // 重印的那張底模已經不在，伺服器換了一顆畫（gen.js 的 finish）。
   ckptSwapped: (from, to) => toast(`原本的底模 ${modelName(from)} 不在了，這張用 ${modelName(to)} 印`, { later: true }),
   // ComfyUI 沒開、重開中：一樣停在原地等，燈號回綠就接著印（見 gen.js waitComfy）。無限抽不會因此停掉。
-  comfyWaiting: (on) => toast(on ? "ComfyUI 連不上，等它開好就接著印…" : "ComfyUI 回來了，接著印", { later: true }),
+  comfyWaiting: (on) => {
+    comfyHeld = on;
+    renderGoStatus();
+    renderWallBusy();
+    renderGoFloat();
+    // 等的時候按了停：佇列清空了，不能說「回來了」。
+    if (on || generator.pending) toast(on ? "ComfyUI 連不上，等它開好就接著印…" : "ComfyUI 回來了，接著印", { later: true });
+  },
 });
 
 // Hires：印好的那張放大、重畫細節，做好直接換掉牆上那張（見 hires.js）。
@@ -3752,7 +3761,7 @@ function hiresStatusText() {
 /** 抽牌那一列的狀態字：忙的時候講進度；閒著但「同一個人」開著卻沒作用時說一聲。 */
 function goStatusText(busy = busyNow()) {
   if (busy && !printBusy()) return hiresStatusText();
-  if (busy) return `${generator.pending ? `印製中，還有 ${generator.pending} 張` : "下一輪…"}${infinite ? (ui.loopMax ? `・無限抽 ${loopSent} / ${ui.loopMax}` : "・無限抽開著") : ""}${hiresCount() ? `・${hiresStatusText()}` : ""}`;
+  if (busy) return `${generator.pending ? `${comfyHeld ? "等 ComfyUI 開好" : "印製中"}，還有 ${generator.pending} 張` : "下一輪…"}${infinite ? (ui.loopMax ? `・無限抽 ${loopSent} / ${ui.loopMax}` : "・無限抽開著") : ""}${hiresCount() ? `・${hiresStatusText()}` : ""}`;
   // 同一個人是「同一輪裡」第 2 張起才鎖長相：一次 1 張的時候開著也沒有作用。
   return settings.samePerson && settings.n < 2 ? "同一個人：一次 2 張以上才有作用" : "";
 }
@@ -4049,7 +4058,7 @@ let wallBusy = null;
 function renderWallBusy() {
   const busy = busyNow();
   wallBusy ||= el("span", { class: "wall-busy", id: "wall-busy" });
-  const key = busy ? [generator.pending, infinite, infinite ? loopSent : 0, hiresStatusKey()].join("|") : "";
+  const key = busy ? [generator.pending, comfyHeld, infinite, infinite ? loopSent : 0, hiresStatusKey()].join("|") : "";
   if (wallBusy.dataset.key === key && wallBusy.isConnected) return;
   const was = wallBusy.dataset.key;
   wallBusy.dataset.key = key;
@@ -4112,12 +4121,12 @@ function renderGoFloat() {
   // 印的時候：手機上浮動列放不下那行狀態字，改浮在浮動列上方（styles.css 的 .go-float[data-busy]）。
   float.toggleAttribute("data-busy", busy);
   // 同上：狀態沒變就不換掉底下那排按鈕（不然「停」會閃、按不到）。
-  const key = [busy, generator.pending, pool.size, settings.n, infinite, hiresStatusKey()].join("|");
+  const key = [busy, generator.pending, comfyHeld, pool.size, settings.n, infinite, hiresStatusKey()].join("|");
   if (float.dataset.key === key && float.childElementCount) return;
   float.dataset.key = key;
   float.replaceChildren(
     ...[
-      el("span", { class: "go-float-state" }, busy ? (!printBusy() ? hiresStatusText() : generator.pending ? `印製中・還有 ${generator.pending} 張` : "無限抽・下一輪…") : pool.size ? `池裡 ${pool.size} 張` : "池子是空的，全靠抽"),
+      el("span", { class: "go-float-state" }, busy ? (!printBusy() ? hiresStatusText() : generator.pending ? `${comfyHeld ? "等 ComfyUI" : "印製中"}・還有 ${generator.pending} 張` : "無限抽・下一輪…") : pool.size ? `池裡 ${pool.size} 張` : "池子是空的，全靠抽"),
       busy ? el("button", { class: "btn btn-small go-stop", type: "button", onclick: stopAll }, "停") : null,
       el("button", { class: "btn btn-small btn-ghost", type: "button", onclick: () => drawBatch(false), title: "只抽牌（P）" }, "只抽牌"),
       el("button", { class: "btn btn-small btn-primary", type: "button", onclick: () => drawBatch(true), title: "抽並生圖（G）" }, "抽並生圖", el("span", { class: "count" }, goCount(settings.n))),
