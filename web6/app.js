@@ -470,9 +470,10 @@ async function boot() {
     for (const s of queued) generator.enqueue(s, { reserved: s.reserved });
     if (queued.length) toast(`接著印剛才排著的 ${queued.length} 張`);
     // Hires 也一樣：這頁做到一半重新整理的，別的墨池分頁不會替它接（11-27 只修了付印）。
+    // 沒記是哪個分頁做的（更新前開始的）這裡不搶，留給下面「負責印」的那頁：每一頁都接的話，還原過的原圖會被蓋回去。
     for (const s of shots) {
       const j = s.hiresJob;
-      if (s.status === "done" && j && (!j.owner || j.owner === S.tabId || !held.has(S.ownerLock(j.owner)))) hiresRun.resume(s, j);
+      if (s.status === "done" && j?.owner && (j.owner === S.tabId || !held.has(S.ownerLock(j.owner)))) hiresRun.resume(s, j);
     }
   });
   whenActive(() => whenPrinter("mochi", (first) => {
