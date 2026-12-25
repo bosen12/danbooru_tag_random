@@ -175,6 +175,29 @@ try {
     await c.close();
   });
 
+  // U2. 「附帶」關掉（2026-12-25 專案主：「關附帶，AI 補牌上面還是會寫附帶」）：兩張牌都是自己放的，不標附帶
+  await step("U2. 關附帶就不標附帶", async () => {
+    const c = await context();
+    const p = await c.newPage();
+    await go(p, origin + "/index.html?debug");
+    const put = async (word, tag) => {
+      await p.fill("#lib-q", word);
+      await p.locator(`#lib-grid .card[data-tag="${tag}"]`).first().click();
+      await p.locator(`#pool-well .card[data-tag="${tag}"]`).waitFor();
+    };
+    const flags = () => p.locator('#pool-well .card-flag[data-kind="src"]').allTextContents();
+    await put("sundress", "sundress");
+    ok("U2. 開著：夏日洋裝帶進洋裝，標附帶", (await flags()).join() === "附帶", String(await flags()));
+    const sw = p.locator('#rules .switch, #rules label').filter({ hasText: /^附帶$/ }).first();
+    await sw.click();
+    await sleep(300);
+    ok("U2. 關掉：兩張都還在，馬上不標", !(await flags()).length && (await p.locator("#pool-well .card[data-tag]").count()) === 2, String(await flags()));
+    await sw.click();
+    await sleep(300);
+    ok("U2. 再打開：標回來", (await flags()).join() === "附帶");
+    await c.close();
+  });
+
   // V. 抽牌列的「避開重複」（2026-12-25）：跟合成池面板、別的分頁是同一顆開關；用不到時畫淡
   await step("V. 抽牌列的避開重複", async () => {
     const c = await context();

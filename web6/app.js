@@ -3032,8 +3032,9 @@ function renderPool(fresh) {
   // 以前池子是一排互不相干的牌：白背景帶進來的素色背景看不出是跟著來的；白背景配星空這種
   // 成立不了的組合也不吭聲，引擎悄悄摘掉一張，人只會覺得「我明明放了」。
   const inPool = new Set(allTags);
+  // 「附帶」關掉時每張都是自己放的（或 AI 補的），不標誰帶誰；以前只看詞庫的上下位，關了照樣寫「附帶」。
   const carriedBy = {};
-  for (const t of allTags) {
+  for (const t of settings.pinCompanions === false ? [] : allTags) {
     const it = lex.byTag.get(t);
     for (const d of [...(it?.implies || []), ...(it?.bind || [])]) {
       if (d !== t && inPool.has(d) && !carriedBy[d]) carriedBy[d] = t;
@@ -3344,7 +3345,10 @@ function renderRules() {
   }, "開：從合成池的牌找 Danbooru 上常一起出現的牌，照相關度由高到低補進這張圖（過不了規則的跳過）；成品上標「補相關」");
 
   // 放牌的兩個開關（預設都開，跟以前一樣）。
-  const companions = switchBox("附帶", settings.pinCompanions !== false, (v) => setSettings({ pinCompanions: v }), "開：釘一張牌，它附帶的牌一起放進合成池、抽的時候也帶上（夏日洋裝帶洋裝）。關：只放你點的那一張，附帶的牌不帶進池子、抽的時候也不帶");
+  const companions = switchBox("附帶", settings.pinCompanions !== false, (v) => {
+    setSettings({ pinCompanions: v });
+    renderPool(); // 池子裡「附帶」的章跟著開關
+  }, "開：釘一張牌，它附帶的牌一起放進合成池、抽的時候也帶上（夏日洋裝帶洋裝）。關：只放你點的那一張，附帶的牌不帶進池子、抽的時候也不帶");
   const mutex = switchBox("互斥", settings.pinMutex !== false, (v) => setSettings({ pinMutex: v }), "開：放一張牌時，池子裡跟它互斥的牌拿下來（放黑髮，紅髮下來）。關：互斥的牌都留著，兩張都寫進提示詞");
   // 姿勢參考：人物照一張圖的姿勢擺（pose.js）。
   const poseBtn = poseButton({ recent: poseRecent, wf: currentWorkflowId, rating: () => settings.rating, size: () => ({ w: settings.width, h: settings.height }) });
