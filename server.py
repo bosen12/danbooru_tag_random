@@ -402,6 +402,18 @@ def mutation_request_error(origin: str, host: str, content_type: str, require_js
     return None
 
 
+def lora_push_origin_ok(origin: str, host: str) -> bool:
+    """/api/lora-push 收不收這個來源：LoRA Manager 開在同一台的另一個埠，網頁直接推過來，所以只比主機名、不比埠。
+    沒帶 Origin 的（腳本、墨池自己的網頁）照舊收；別的網站、沙箱頁（Origin: null）不收。"""
+    if not origin:
+        return True
+    try:
+        name = urllib.parse.urlsplit(origin).hostname
+        return bool(name) and name == urllib.parse.urlsplit("//" + (host or "")).hostname
+    except ValueError:
+        return False
+
+
 STEPS = int(cfg("comfy.steps", "", 25))
 CFG = float(cfg("comfy.cfg", "", 6.5))
 SAMPLER = str(cfg("comfy.sampler", "", "euler_ancestral"))
@@ -1586,6 +1598,9 @@ POSE_END = (0.3, 1.0, 1.0)
 POSE_PREPROCESSOR = {"class_type": "AIO_Preprocessor", "preprocessor": "OpenposePreprocessor", "resolution": 512}
 
 
+POSE_WAIT_SEC = 180
+
+
 class PoseError(ValueError):
     pass
 
@@ -1804,6 +1819,17 @@ def _kps_people(data, w: int, h: int) -> list:
     return out
 
 
+def _pose_run(wf: dict) -> dict:
+    """跑一次骨架偵測，回執行紀錄。front：插到佇列最前面（跟解析池一樣），不必排在十幾張圖後面。
+    太久沒做完就從 ComfyUI 拿掉，不留一件沒人等的工作在佇列裡。"""
+    prompt_id = api("POST", "/prompt", {"prompt": wf, "front": True}, timeout=60)["prompt_id"]
+    try:
+        return wait_done(prompt_id, timeout=POSE_WAIT_SEC)
+    except TimeoutError as exc:
+        comfy_drop(prompt_id)
+        raise PoseError("ComfyUI 太久沒做完骨架（前面的圖還在印，或第一次要下載偵測模型），等一下再試") from exc
+
+
 def pose_keypoints(payload: dict) -> dict:
     """參考圖 → 骨架座標（給姿勢編輯器接著改）。裁成這張的比例後用 OpenposePreprocessor 抓，跟出圖時同一種。"""
     name = str((payload or {}).get("name") or "")
@@ -1822,8 +1848,7 @@ def pose_keypoints(payload: dict) -> dict:
         # 要一個輸出節點整條才會跑；骨架座標 OpenposePreprocessor 自己會放進執行紀錄（openpose_json）。
         "4": {"class_type": "PreviewImage", "inputs": {"images": ["3", 0]}},
     }
-    prompt_id = api("POST", "/prompt", {"prompt": wf}, timeout=60)["prompt_id"]
-    hist = wait_done(prompt_id, timeout=180)
+    hist = _pose_run(wf)
     raw = ((hist.get("outputs") or {}).get("3") or {}).get("openpose_json") or []
     try:
         data = json.loads(raw[0]) if raw else []
@@ -1843,8 +1868,7 @@ def pose_preview(payload: dict) -> dict:
         "2": {"class_type": POSE_PREPROCESSOR["class_type"], "inputs": {"image": ["1", 0], "preprocessor": POSE_PREPROCESSOR["preprocessor"], "resolution": POSE_PREPROCESSOR["resolution"]}},
         "3": {"class_type": "PreviewImage", "inputs": {"images": ["2", 0]}},
     }
-    prompt_id = api("POST", "/prompt", {"prompt": wf}, timeout=60)["prompt_id"]
-    hist = wait_done(prompt_id, timeout=180)
+    hist = _pose_run(wf)
     image = first_image_src(hist, ["3"])
     if not image:
         raise PoseError("骨架沒畫出來（Comfy 沒有回圖）")
@@ -2689,6 +2713,9 @@ def refuse_anima_edit(ckpt) -> str:
     name = resolve_ckpt(ckpt)
     if str(name).lower().startswith(prompt_formats.UNET_PREFIX):
         raise HiresError(f"{_unet_family_label(name)} 的圖還不能 Hires／修臉")
+    # 問不到底模清單（ComfyUI 剛好沒回、清單是空的）不等於那顆不在：照原本那顆送，真的沒有 ComfyUI 會說。
+    if raw and raw != name and all(p.strip() and p not in (".", "..") for p in raw.split("\\")) and not _ckpt_list_known():
+        return raw
     return name
 
 
@@ -4535,6 +4562,34 @@ def _webp_disk_put(digest: str, blob: bytes) -> None:
         pass
 
 
+def kept_webp_digest(want: str) -> str | None:
+    """網址上的指紋（h=）→ 本機轉過的那張 webp 的完整 sha1。沒轉過、認不準是哪一張就回 None。"""
+    if not want:
+        return None
+    with _WEBP_LOCK:
+        hits = {d for d in _WEBP_CACHE if d.startswith(want)}
+    try:
+        hits.update(f.stem for f in WEBP_DIR.glob(want + "*.webp"))
+    except OSError:
+        pass
+    return hits.pop() if len(hits) == 1 else None
+
+
+# 剛確認過 ComfyUI 沒人接：接下來幾秒，成品小圖不再各自去連一次。Windows 連沒人聽的埠要 2 秒才回拒絕，
+# 成品牆一次幾十張，會把整頁的連線卡住（牌組、日誌都在後面排隊）。只記「連不上」；有回話的（404、503）不算。
+COMFY_REFUSED_SEC = 3.0
+_COMFY_REFUSED = {"base": "", "t": -1e9}
+
+
+def comfy_just_refused(base: str) -> bool:
+    return _COMFY_REFUSED["base"] == base and time.monotonic() - _COMFY_REFUSED["t"] < COMFY_REFUSED_SEC
+
+
+def note_comfy_refused(base: str, exc: BaseException) -> None:
+    if isinstance(getattr(exc, "reason", None), (ConnectionRefusedError, TimeoutError)):
+        _COMFY_REFUSED.update(base=base, t=time.monotonic())
+
+
 def comfy_webp(q: str, digest: str) -> bytes | None:
     with _WEBP_LOCK:
         hit = _WEBP_CACHE.pop(digest, None)
@@ -5503,18 +5558,19 @@ def cancel_job_id(jid) -> str:
     """按停：工作在就收掉（"cancelled"）；還沒建起來就記下編號（"early"）；編號不對（"missing"）。"""
     with _EARLY_LOCK:
         job = find_job(jid)
-        if job is not None:
-            job.cancel()
-            return "cancelled"
-        cid = client_job_id(jid)
-        if not cid:
-            return "missing"
-        now = time.time()
-        for k, t in list(_EARLY_CANCELLED.items()):
-            if now - t > EARLY_CANCEL_SEC:
-                del _EARLY_CANCELLED[k]
-        _EARLY_CANCELLED[cid] = now
-        return "early"
+        if job is None:
+            cid = client_job_id(jid)
+            if not cid:
+                return "missing"
+            now = time.time()
+            for k, t in list(_EARLY_CANCELLED.items()):
+                if now - t > EARLY_CANCEL_SEC:
+                    del _EARLY_CANCELLED[k]
+            _EARLY_CANCELLED[cid] = now
+            return "early"
+    # 放開鎖才去連 ComfyUI：它沒回應時最久等 16 秒，拿著鎖的話下一張送印（open_gen_job）要一起等。
+    job.cancel()
+    return "cancelled"
 
 
 def open_gen_job(payload: dict) -> "tuple[str, GenJob | None]":
@@ -7312,7 +7368,16 @@ class Handler(BaseHTTPRequestHandler):
         extra = {"Accept-Ranges": "bytes"} if mime.startswith("video/") else {}
         self._preview_bytes(raw, mime, width, extra)
 
+    def _lora_push_allowed(self) -> bool:
+        if lora_push_origin_ok(self.headers.get("Origin") or "", self.headers.get("Host") or ""):
+            return True
+        self.close_connection = True
+        self._json(403, {"ok": False, "error": "跨站寫入已拒絕。", "code": "forbidden"})
+        return False
+
     def _serve_lora_push_get(self) -> None:
+        if not self._lora_push_allowed():
+            return
         qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         try:
             since = int((qs.get("since") or ["0"])[0] or 0)
@@ -7390,9 +7455,9 @@ class Handler(BaseHTTPRequestHandler):
         return False
 
     def _mutation_allowed(self, path: str, require_json: bool = True) -> bool:
-        # LoRA manager runs on another local port and intentionally uses CORS.
+        # LoRA manager runs on another local port and intentionally uses CORS: same host name, any port.
         if path == "/api/lora-push":
-            return True
+            return self._lora_push_allowed()
         error = mutation_request_error(
             self.headers.get("Origin") or "",
             self.headers.get("Host") or "",
@@ -7507,11 +7572,22 @@ class Handler(BaseHTTPRequestHandler):
         if not q or (want and not valid_image_hash(want)):
             self._json(400, {"ok": False, "error": "bad image query"})
             return
+        small_ok = one("fmt") == "webp"
+        base = comfy_base()
         try:
-            raw, digest = comfy_image(q, require_body=not self.headers.get("If-None-Match") and one("fmt") != "webp")
+            if small_ok and comfy_just_refused(base):
+                raise ConnectionRefusedError("連不到 ComfyUI")
+            raw, digest = comfy_image(q, require_body=not self.headers.get("If-None-Match") and not small_ok)
         except Exception as exc:
-            self._json(image_error_code(exc), {"ok": False, "error": str(exc)})
-            return
+            note_comfy_refused(base, exc)
+            # ComfyUI 沒開：小圖拿本機轉過的那份（指紋對得上才算，就是同一張）。
+            # ComfyUI 有回話的（404 原檔不在了、503）不走這裡；開原圖也照舊要 ComfyUI。
+            silent = isinstance(exc, OSError) and not isinstance(exc, urllib.error.HTTPError)
+            kept = kept_webp_digest(want) if small_ok and silent else None
+            if not kept:
+                self._json(image_error_code(exc), {"ok": False, "error": str(exc)})
+                return
+            raw, digest = None, kept
         # 快取要用內容當鑰匙，不能用檔名。
         #
         # 以前這裡是 `max-age=86400`，而網址只有 filename/subfolder/type。ComfyUI 的
@@ -8602,6 +8678,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         path = urllib.parse.urlparse(self.path).path
         if path == "/api/lora-push":
+            if not self._lora_push_allowed():
+                return
             self.send_response(204)
             for k, v in _LORA_CORS.items():
                 self.send_header(k, v)
@@ -8678,6 +8756,14 @@ def explicit_unet(name: str | None) -> str | None:
     if any(not p or p in (".", "..") or ":" in p for p in parts):
         return None
     return prompt_formats.UNET_PREFIX + "\\".join(parts)
+
+
+def _ckpt_list_known() -> bool:
+    """問得到 ComfyUI（或內建引擎）有哪些底模嗎？連不上、回空的都不算。"""
+    try:
+        return bool(models_from_comfy("checkpoints"))
+    except Exception:
+        return False
 
 
 def _comfy_ckpt(raw: str) -> str:

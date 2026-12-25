@@ -224,8 +224,6 @@ const tagsOf = (positive) => positive.split(",").map((s) => s.trim());
   const path = join(ROOT, "web", "cards", "manifest.json");
   if (existsSync(path)) {
     const man = JSON.parse(readFileSync(path, "utf8"));
-    const hard = Object.keys(man).filter((t) => HARD_BANNED.includes(t));
-    ok("manifest 裡沒有底線封鎖的字", !hard.length, hard.join(", "));
     const stale = Object.entries(man).filter(([t, m]) => {
       const j = jobs.find((x) => x.tag === t);
       return j && m.rating && m.rating !== j.rating;
@@ -236,9 +234,27 @@ const tagsOf = (positive) => positive.split(",").map((s) => s.trim());
   }
 }
 
+register(pathToFileURL(join(ROOT, "scripts", "resolve_shared_web.mjs")).href);
+
+/* ---------- 封鎖的字資料照存（詞庫、manifest 都可以有），顯示時擋 ---------- */
+{
+  // 字盒、卡冊、疊印台的牌都從 buildLibrary 來：不在裡面就畫不出來，也搜不到。
+  const { buildLibrary } = await import("../web6/cards.js");
+  const { wikiAllowed } = await import("../web6/related.js");
+  const { ratingBlocked } = await import("../web/engine.js");
+  const lib = buildLibrary(data, { ratingBlocked });
+  const stored = HARD_BANNED.filter((t) => byTag.has(t));
+  ok("詞庫裡真的存著封鎖的字（不然下面兩條等於沒測）", stored.length > 0);
+  const shown = [...stored, ...(data.characterBan || [])].filter((t) => lib.byTag.has(t) || lib.cards.some((c) => c.tag === t));
+  ok("封鎖的字、禁用角色都不在牌裡", lib.cards.length > 1000 && !shown.length, shown.slice(0, 5).join(", "));
+  // 不經過 buildLibrary 的那條：詳情裡相關的牌、wiki 連結照名字比對。
+  const ctx = { hardBanned: HARD_BANNED, characterBan: data.characterBan || [] };
+  const linked = [...HARD_BANNED, ...ctx.characterBan].filter((t) => wikiAllowed(t, ctx));
+  ok("相關的牌、wiki 連結也不顯示它們", wikiAllowed("school uniform", ctx) && !linked.length, linked.slice(0, 5).join(", "));
+}
+
 /* ---------- 貼上提示詞：封鎖字進不收，一般制服與母女照舊 ---------- */
 {
-  register(pathToFileURL(join(ROOT, "scripts", "resolve_shared_web.mjs")).href);
   // parsePrompt 會載入 weights.js；純 parser 測試沒有瀏覽器的 scroll 事件。
   const savedAddEventListener = globalThis.addEventListener;
   globalThis.addEventListener = () => {};

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -128,8 +129,8 @@ def main() -> int:
         m4 = json.loads((cards / "manifest.json").read_text(encoding="utf-8"))
         ok("重跑補回來", r4.returncode == 0 and ct.entry_is_current(cards, m4["a b"]), r4.stdout + r4.stderr)
 
-        # 有人在烤：什麼都不做
-        (cards / ".baking").write_text("1", encoding="utf-8")
+        # 有人在烤：什麼都不做。鎖檔記的是烘焙那個程式的編號，程式還在才算（bake_card_art.py 的 lock_state），這裡借自己的。
+        (cards / ".baking").write_text(str(os.getpid()), encoding="utf-8")
         snap = (cards / "manifest.json").read_bytes()
         r5 = run_cli(cards, "--mini-only", "--force")
         ok("烘焙中不動 manifest", r5.returncode == 0 and (cards / "manifest.json").read_bytes() == snap and "bake is running" in r5.stdout, r5.stdout)

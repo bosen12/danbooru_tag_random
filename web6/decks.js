@@ -267,6 +267,9 @@ function showDecks({ where, current, has, zh, apply, paste, weightsNow = () => (
   const remove = async (d, node, btn) => {
     if (deleting.has(d.id)) return;
     deleting.add(d.id);
+    // 用鍵盤刪的：刪完焦點交給補上來的那一組，不要掉回視窗最上面（滑鼠點的不搶，免得按空白鍵又刪一組）。
+    const byKey = btn.matches(":focus-visible");
+    const at = [...list.children].indexOf(node);
     btn.disabled = true;
     btn.setAttribute("aria-busy", "true");
     let gone;
@@ -288,6 +291,9 @@ function showDecks({ where, current, has, zh, apply, paste, weightsNow = () => (
       deleting.delete(d.id);
       paint();
       label();
+      if (!byKey || !list.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+      const next = list.querySelectorAll(".deck-del");
+      (next[Math.min(at, next.length - 1)] || list.closest(".sheet"))?.focus({ preventScroll: true });
     });
     toast(`刪掉了牌組「${d.name}」`, {
       action: {

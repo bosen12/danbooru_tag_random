@@ -321,6 +321,8 @@ async function boot() {
     pool = new Set((languageState.pool || []).filter((tag) => lib.byTag.has(tag) || isCustomTag(tag)));
     if (Array.isArray(languageState.parseContext)) parseContext = languageState.parseContext;
     weights = new Map(Object.entries(languageState.weights || {}).filter(([tag]) => pool.has(tag)));
+    freeTerms = cleanFreeTerms(languageState.freeTerms);
+    saveFreeTerms();
   }
   // 卡冊交接剛算好的廢字簍（還沒寫回存檔，等點進來才寫）優先。
   bans = new Set((mergedBans ? [...mergedBans] : S.loadBans()).filter((t) => lib.byTag.has(t)));
@@ -518,7 +520,7 @@ async function boot() {
   // 開好了：左右相鄰的房間在背後先開好，換過去不用再等開頁（prerender.js）。
   whenActive(prerenderNeighbors);
   addEventListener("mochi:before-language-change", (event) => {
-    event.detail.state = { orderedPins, pool: [...pool], weights: Object.fromEntries(weights), parseContext };
+    event.detail.state = { orderedPins, pool: [...pool], weights: Object.fromEntries(weights), parseContext, freeTerms };
     S.saveShots(shots);
   });
 }
@@ -2746,17 +2748,17 @@ let poolFreeEnabled = (() => {
     return true;
   }
 })();
-let freeTerms = (() => {
-  try {
-    const raw = JSON.parse(sessionStorage.getItem(POOL_FREE_TERMS_STORE) || "[]");
-    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string" && x.trim()) : [];
-  } catch {
-    return [];
-  }
-})();
+// 自由詞跟池子同一套：換房間回來還在，重新整理就是空的（以前池子空了、自由詞還留著，照樣寫進每張圖）。
+let freeTerms = cleanFreeTerms(S.loadTab(POOL_FREE_TERMS_STORE));
+// 重新整理清掉的，存檔也一起清：不然接著換房間再回來，舊的詞又冒出來。
+if (S.reloaded()) saveFreeTerms();
 let lastCarriedBy = {};
 let lastClashing = new Set();
 let poolType = null;
+
+function cleanFreeTerms(raw) {
+  return Array.isArray(raw) ? raw.filter((x) => typeof x === "string" && x.trim()) : [];
+}
 
 function saveFreeTerms() {
   try {

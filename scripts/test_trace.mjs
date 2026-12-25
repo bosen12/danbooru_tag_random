@@ -94,7 +94,7 @@ function counted(seed, opts) {
   const d = draw(21, new Set(), new Set(), s, { trace: true });
   const places = d.positive.split(", ").filter((t) => lex.byTag.get(t)?.mutex === "place" || lex.byTag.get(t)?.group === "place");
   const sourced = d.trace.kept.filter((e) => e.source === SOURCES.must_draw);
-  ok("must_draw can label a kept tag", sourced.length >= 0);
+  ok("must_draw can label a kept tag", sourced.length > 0);
   ok("draw with mustDraw still has POS", d.positive.includes("1girl"));
   if (places.length) {
     const hit = places.some((t) => d.trace.kept.some((e) => e.tag === t && (e.source === SOURCES.must_draw || e.source === SOURCES.random || e.source === SOURCES.era_anchor || e.source === SOURCES.pin)));
@@ -136,7 +136,6 @@ function counted(seed, opts) {
   const pin = applyPin(lex, new Set(), new Set(), "school uniform").pinned;
   const d = draw(13, pin, new Set(), s, { trace: true });
   const panties = d.trace.rejected.find((e) => e.tag === "panties");
-  ok("panties reject is not required on every general uniform draw", true);
   if (panties) {
     ok("panties reject uses a known reason", isReason(panties.reason), panties.reason);
   }

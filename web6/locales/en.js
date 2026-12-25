@@ -2143,6 +2143,8 @@ GitHub 開源|Open source on GitHub
 或做成一張自製牌（可以調權重、加詞庫沒有的字）|Or make it a custom card (weights, words outside the lexicon)
 帶去墨池|Take to Ink Pool
 新增自製牌|New custom card
+這張自製牌還沒存|This custom card isn't saved
+繼續編輯|Keep editing
 貼上分享碼|Paste share code
 還沒有自製牌|No custom cards yet
 把常用的幾張牌（可以調權重）加上詞庫沒有的字，包成一張自己的牌；墨池、疊印台放進去就是那幾張。|Bundle cards you use together (with weights) plus words the lexicon lacks into one card of your own. Put it in the Ink Pool or Fuse Bed and you get those cards.
@@ -2585,18 +2587,22 @@ config.json（埠、路徑等）|config.json (port, paths and so on)
 偵測中…|Detecting…
 舊版墨池的資料夾|Old Mochi folder
 例如 D:\Mochi-v1.9|e.g. D:\Mochi-v1.9
-裝了新版之後，把舊版的卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊搬過來。貼上舊版墨池的資料夾（有 start.bat、server.py 的那一層），先看看有哪些可以搬。|After installing a new version, move card art, favorite characters, favorite cards, groups, decks, custom cards and the gallery over from the old one. Paste the old Mochi folder (the one with start.bat and server.py) to see what can be moved.
+裝了新版之後，把舊版的卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊搬過來。貼上舊版墨池的資料夾（有 start.bat、server.py 的那一層；桌面版貼安裝資料夾 Mochi），先看看有哪些可以搬。|After installing a new version, move card art, favorite characters, favorite cards, groups, decks, custom cards and the gallery over from the old one. Paste the old Mochi folder (the one with start.bat and server.py; for the desktop app, its Mochi install folder) to see what can be moved.
 舊版的資料夾|Old install folder
 要搬哪些|What to move
 舊版：|Old install: 
 金鑰|Keys
 要重開|Needs restart
 要搬的項目|Items to move
-墨池的規則（每段抽幾個、尺度格）、成品牆、廢字簍存在瀏覽器裡，不是檔案，這裡搬不了。新版用同一個埠（同一個網址）開，就會自動沿用。|Ink Pool rules (counts per section, content-level cells), the Results wall and the discard tray live in the browser, not in files, so they can't be moved here. Open the new install on the same port (same address) and they carry over automatically.
+墨池的規則（每段抽幾個、尺度格）、成品牆、廢字簍存在瀏覽器裡，不是檔案，這裡搬不了。用同一個瀏覽器、同一個網址（同一個埠）開新版會自動沿用；桌面版有自己的儲存區，跟瀏覽器互相讀不到，要重新設定。|Ink Pool rules (counts per section, content-level cells), the Results wall and the discard tray live in the browser, not in files, so they can't be moved here. Open the new install in the same browser at the same address (same port) and they carry over. The desktop app keeps its own storage, which it and your browser can't share, so set these up again there.
 換一個資料夾|Choose another folder
 確定要搬嗎？|Move these now?
 要搬：|Moving: 
-合併，不是整份蓋掉：兩邊都有的同一個（同一個群組、牌組、作品…）會換成舊版的；新版自己有的留著。|Merged, not replaced: anything in both (the same group, deck, work…) takes the old version; things only in this install stay.
+合併，不是整份蓋掉：新版自己有的都留著。|Merged, not replaced: things only in this install stay.
+牌組、群組、自製牌兩邊都有的，留改得比較晚的那個；看不出先後就留新版的。以前搬過、在新版刪掉的不會搬回來。|Decks, groups and custom cards in both: the one edited last is kept, or this install's when that can't be told. Anything you moved before and then deleted here won't come back.
+作品、工作流程、日誌、設定兩邊都有的，換成舊版的。|Works, workflows, history and settings in both take the old version.
+沒有搬成|Nothing was moved
+有讀不到的，這次不搬，先別刪掉舊版的資料夾：|Some items can't be read and won't be moved, so don't delete the old folder yet: 
 會動到的檔先備份到旁邊的 import-backup-日期時間 資料夾，搬壞了可以拿回來。|Files that change are first backed up to an import-backup-date-time folder next to them, so you can restore them.
 卡面只補新版沒有的，新版已有的不會被蓋掉。|Card art only fills in what this install lacks; existing card art is never replaced.
 搬的時候先不要在別的分頁改偏好、群組、牌組。|While moving, don't change favorites, groups or decks in other tabs.
@@ -2730,6 +2736,7 @@ ComfyUI 還沒有 AIO Aux Preprocessor（comfyui_controlnet_aux 節點）：重�
 圖片太大（上限 4MB；網頁會先縮小，還是太大就換一張）|Image too large (4 MB max). The page shrinks it first; if it is still too large, use another image.
 不是姿勢參考圖|Not a pose reference image
 骨架沒畫出來（Comfy 沒有回圖）|No skeleton was drawn (ComfyUI returned no image)
+ComfyUI 太久沒做完骨架（前面的圖還在印，或第一次要下載偵測模型），等一下再試|ComfyUI took too long to detect the skeleton (earlier images are still generating, or the detection model is downloading for the first time). Try again in a moment.
 ComfyUI 沒有產出卡面|ComfyUI produced no card art
 這張牌沒有卡面|This card has no art
 Telegram 還沒設定或沒開|Telegram is not set up or is turned off
@@ -3912,6 +3919,20 @@ AI補牌不補「{0}」（點一下打開）|Smart Fill skips “{0}” (click t
 候選 {0} 格，每張抽 {1} 格|{0} candidate slots, {1} per image
 會補「{0}」|Add “{0}”
 換成「{0}」|Replace with “{0}”
+疊上AI補牌 {0} 張|Layered {0} cards from Smart fill
+疊上AI補牌 {0} 張（{1} 張這一級出不了或在廢字簍，先跳過）|Layered {0} cards from Smart fill ({1} unavailable or blocked cards skipped)
+換成AI補牌 {0} 張|Refilled with {0} cards from Smart fill
+換成AI補牌 {0} 張（{1} 張這一級出不了或在廢字簍，先跳過）|Refilled with {0} cards from Smart fill ({1} unavailable or blocked cards skipped)
+疊上貼上的提示詞|Layered the pasted prompt
+疊上貼上的提示詞（{0} 張這一級出不了或在廢字簍，先跳過）|Layered the pasted prompt ({0} unavailable or blocked cards skipped)
+換成貼上的提示詞|Replaced with the pasted prompt
+換成貼上的提示詞（{0} 張這一級出不了或在廢字簍，先跳過）|Replaced with the pasted prompt ({0} unavailable or blocked cards skipped)
+疊上從圖認出的牌|Layered the cards from the image
+疊上從圖認出的牌（{0} 張這一級出不了或在廢字簍，先跳過）|Layered the cards from the image ({0} unavailable or blocked cards skipped)
+換成從圖認出的牌|Replaced with the cards from the image
+換成從圖認出的牌（{0} 張這一級出不了或在廢字簍，先跳過）|Replaced with the cards from the image ({0} unavailable or blocked cards skipped)
+換成牌組「{0}」|Replaced with deck “{0!}”
+換成牌組「{0}」（{1} 張這一級出不了或在廢字簍，先跳過）|Replaced with deck “{0!}” ({1} unavailable or blocked cards skipped)
 {0}補哪幾格|{0} slots
 {0}導覽・{1} / {2}|{0} tour · {1} / {2}
 👉 {0}|👉 {0}
@@ -3985,7 +4006,7 @@ ComfyUI 畫的 PNG 或 API JSON，拖進來或點這裡選檔|Drop a ComfyUI PNG
 時代改成混合|Switch era to Mixed
 整池改用混合時代|Use Mixed era for the whole pool
 ComfyUI 連不上|ComfyUI unreachable
-換種子再印|New seed, print again
+換種子再印|New seed
 同一組牌換一顆生圖種子，再印一張（G）|Print the same cards again with a new image seed (G)
 ComfyUI 連不上，等它開好就接著印|ComfyUI is unreachable; printing resumes when it is back
 ComfyUI 連不上，等它開好就接著印…|ComfyUI is unreachable; printing resumes when it is back…
@@ -4165,6 +4186,7 @@ ComfyUI 不收：{0}|ComfyUI rejected it: {0!}
 卡面提示詞有不能用的字：{0}|The card art prompt has words that aren’t allowed: {0!}
 擋掉了 {0} 個不能用的字|Blocked {0} words that aren’t allowed
 「{0}」存好了|“{0!}” saved
+「{0}」還沒存|“{0!}” isn't saved
 「{0}」做好了：墨池、疊印台的字盒「自製」裡找得到|“{0!}” is ready: find it under Custom in the Ink Pool and Fuse Bed
 自製・{0}・{1} 張牌|Custom · {0} · {1} cards
 自製・{0}・{1} 張牌・詞庫外 {2} 個|Custom · {0} · {1} cards · {2} not in lexicon
@@ -4341,12 +4363,18 @@ AI 助手用：{0}|AI assistant uses {0!}
 伺服器上的牌組存檔（{0}）樣子不對，也沒有能用的備份。那份改名成 {1} 留著；之後存的會從空的開始。|The deck save on the server ({0!}) has the wrong shape and there is no usable backup. The bad copy was kept as {1!}. Later saves start empty.
 伺服器換不回牌的使用次數的備份（{0}）：{1}|The server couldn't restore the card-usage backup ({0!}): {1!}
 伺服器換不回牌組的備份（{0}）：{1}|The server couldn't restore the deck backup ({0!}): {1!}
-讀不到：{0!}|Can't read: {0!}
+讀不到：{0}|Can't read: {0}
+舊版的 {0!} 壞了，旁邊的備份（.bak）也不能用|The old install's {0!} is damaged and the backup next to it (.bak) can't be used either
+舊版的 {0!} 壞了，一行都讀不懂|The old install's {0!} is damaged; not a single line can be read
+舊版有 {0} 個檔壞了、沒有搬，其他的都搬好了：{1!}|{0} damaged files in the old install were not moved; everything else was: {1!}
 補 {0} 張新版沒有的卡面（{1} MB），已有的不動|Adds {0} card images this install lacks ({1} MB); existing ones stay
 補 {0} 張新版沒有的卡面、換掉 {1} 張新版還是舊提示詞的（{2} MB）|Adds {0} card images this install lacks and replaces {1} made from older prompts ({2} MB)
 換掉 {0} 張新版還是舊提示詞的卡面（{1} MB），舊版已經照新詞庫烘好|Replaces {0} card images made from older prompts ({1} MB); the old install already baked them from the current lexicon
 {0} 張，新的 {1} 張|{0} cards, {1} new
-{0} 個：新的 {1} 個、兩邊都有的 {2} 個用舊版的|{0}: {1} new, {2} in both take the old version
+{0} 個：新的 {1} 個|{0}: {1} new
+舊版改得比較晚的 {0} 個換成舊版的|{0} replaced from the old install (edited later there)
+兩邊都有的 {0} 個留新版的|{0} in both kept from this install
+搬過又在新版刪掉的 {0} 個不搬|{0} skipped (deleted here after an earlier move)
 {0} 個，都是新的|{0}, all new
 {0} 個檔：新的 {1} 個、同名的 {2} 個用舊版的|{0} files: {1} new, {2} with the same name take the old version
 {0} 個檔，都是新的|{0} files, all new

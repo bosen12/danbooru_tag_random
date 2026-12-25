@@ -458,6 +458,18 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == card thumbnails (temp folder, needs ffmpeg) ==
+%PY% scripts\test_card_thumbnails.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == web6 page state (no broad :has) ==
+call node scripts\test_web6_style_state.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == fuse (mochi overprint table) ==
 call node scripts\test_fuse.mjs
 if errorlevel 1 (

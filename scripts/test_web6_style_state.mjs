@@ -26,7 +26,8 @@ test('float lifecycle keeps its existing show and inert states on cached button 
   const attrs = node => ({ on: new Set(), toggleAttribute(name, force) { force ? this.on.add(name) : this.on.delete(name); return !!force; }, ...node });
   const float = attrs({ dataset: {key: 'false|0|1|1|false|'}, childElementCount: 1, inert: true, hidden: false });
   const html = attrs({});
-  const ctx = { $: () => float, document: { body: {dataset: {}}, documentElement: html }, settings: {n: 1}, generator: {busy: false, pending: 0}, looping: false, drawingRounds: 0, goBarVisible: false, shots: [], pool: new Set(['x']), pickerMQ: {matches: false}, busyNow: () => false, infinite: false, hiresStatusKey: () => '' };
+  let locked = false;
+  const ctx = { $: () => float, document: { body: {dataset: {}}, documentElement: html }, settings: {n: 1}, generator: {busy: false, pending: 0}, looping: false, drawingRounds: 0, goBarVisible: false, shots: [], pool: new Set(['x']), pickerMQ: {matches: false}, busyNow: () => false, infinite: false, hiresStatusKey: () => '', scrollLocked: () => locked };
   vm.createContext(ctx);
   const render = vm.runInContext(fn('renderGoFloat') + '\nrenderGoFloat', ctx);
   render();
@@ -34,6 +35,12 @@ test('float lifecycle keeps its existing show and inert states on cached button 
   assert.equal(float.inert, false);
   assert.ok(html.on.has('data-go-float'), 'page state lives on <html data-go-float>');
   assert.deepEqual(Object.keys(ctx.document.body.dataset), [], 'float CSS consumes its existing sibling state; overlays own inert changes');
+  // 視窗開著（捲動鎖住）：浮動列照樣看得到，但點不到後面的它。
+  locked = true;
+  render();
+  assert.equal(float.dataset.show, 'true');
+  assert.equal(float.inert, true);
+  locked = false;
   ctx.goBarVisible = true;
   render();
   assert.equal(float.dataset.show, 'false');
