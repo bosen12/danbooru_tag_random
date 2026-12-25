@@ -116,7 +116,7 @@ import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
 import { castExclude, castOf } from "./ai-cast.js";
 import { scrollLocked } from "./scroll-lock.js";
 import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange, onAiFillPrefsChange, aiFillSectionLabel } from "./pool-complete.js";
-import { readHandHistory, rememberHand, avoidRepeats } from "./hand-memory.js";
+import { readHandHistory, rememberHand, avoidRepeats, setAvoidRepeats, onAvoidChange } from "./hand-memory.js";
 import { mountPoolType } from "./pool-type.js";
 import { pickStarters, refreshStarters } from "./starters.js";
 
@@ -2947,6 +2947,7 @@ function renderPool(fresh) {
   updatePickerFoot();
   weightPanel.hidePopover?.();
   renderPinPreview();
+  syncAvoidBtn(); // 池子空的時候用不到
   const well = $("pool-well");
   // 自製牌：牌本身畫成一格，它帶進來的牌收在裡面（引擎那頭照樣是一張張的牌，關係也照全部的牌算）。
   const owner = customOwners();
@@ -3801,7 +3802,24 @@ function syncAutoAiFillHint() {
   hint.hidden = !txt;
   if (txt && hint.textContent !== txt) hint.textContent = txt;
 }
-onAiFillPrefsChange(syncAutoAiFillHint);
+onAiFillPrefsChange(() => {
+  syncAutoAiFillHint();
+  syncAvoidBtn();
+});
+
+/**
+ * 抽牌列的「避開重複」：跟合成池AI補牌面板那顆是同一個開關（2026-12-25 專案主：開關要看情況，放在抽的地方才看得到）。
+ * 用不到的時候畫淡、說明原因，還是可以切。條件跟伺服器一樣：AI先、花色全部、池裡有牌（tag_completer.py 的 planned）。
+ */
+function syncAvoidBtn() {
+  const btn = $("go-bar")?.querySelector(".auto-aif-avoid");
+  if (!btn) return;
+  btn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
+  const idle = ui.autoAiFillOrder === "engine" || !!aiFillSectionLabel() || !pool.size;
+  btn.classList.toggle("is-idle", idle);
+  btn.title = t(idle ? "現在用不到：選「AI先」、花色選「全部」、合成池裡有牌時才有作用。" : "開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。");
+}
+onAvoidChange(syncAvoidBtn);
 
 /** 抽牌列「AI補牌」開著時，旁邊滑出的統一膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]（記在 ui）。 */
 function autoAiFillBar() {
@@ -3836,6 +3854,7 @@ function autoAiFillBar() {
     aiBtn.setAttribute("aria-pressed", v === "ai" ? "true" : "false");
     engBtn.setAttribute("aria-pressed", v === "engine" ? "true" : "false");
     syncAutoAiFillHint();
+    syncAvoidBtn();
   };
   const sel = el(
     "select",
@@ -3865,7 +3884,8 @@ function autoAiFillBar() {
     "span",
     { class: "auto-aif-bar" },
     el("span", { class: "auto-aif-order", role: "group", "aria-label": "AI補牌順序" }, aiBtn, engBtn),
-    selWrap
+    selWrap,
+    el("button", { class: "auto-aif-avoid pressable", type: "button", "aria-pressed": avoidRepeats() ? "true" : "false", onclick: () => setAvoidRepeats(!avoidRepeats()) }, "避開重複")
   );
   wrap.hidden = !ui.autoAiFill;
   return wrap;
@@ -4047,6 +4067,7 @@ function renderGoBar() {
   );
   bar._busy = busy;
   renderWallBusy();
+  syncAvoidBtn();
   renderGoFloat();
 }
 

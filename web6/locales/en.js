@@ -2822,6 +2822,8 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 連鎖推理|Chained
 逐張接龍推演：每補一張就放回池裡再推下一張，補多張更連貫不互撞|Step-by-step chaining: each added card feeds back into the next prediction for coherent multi-card fills
 避開重複|Avoid repeats
+現在用不到：選「AI先」、花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works with AI first, Category set to All, and cards in the pool.
+開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。|On: fewer near-identical hands across draws. Off: cards fit your picks more closely, but repeats are more likely.
 現在用不到：花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works when Category is All and the pool has cards.
 連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。|Fewer near-identical sets in long runs, but cards may match a little less closely.
 風格|Style
