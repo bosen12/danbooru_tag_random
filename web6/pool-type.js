@@ -180,7 +180,7 @@ export function mountPoolType(host, opts) {
       });
     }
     const aliasList = [];
-    for (const [alias, target] of Object.entries(ENGLISH_ALIASES || {})) {
+    for (const [alias, target] of ENGLISH_ALIASES || []) {
       if (L.byTag.has(target)) {
         aliasList.push({ alias: alias.toLowerCase(), tag: target });
       }

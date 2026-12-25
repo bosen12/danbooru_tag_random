@@ -1694,7 +1694,7 @@ const ALBUM_FIXTURE = [
   ok("排字匣網路斷掉的那張不算連續失敗，等網路回來接著抽", boot.includes("lastFailNet = true;") && boot.includes("} else if (!aborting && lastFailNet) {") && boot.includes("async function waitForLink("));
   ok("無限抽開跑時剛好斷線：等，不直接停", boot.includes('isInfinite() && downReason === "net" && (await waitForLink(waitNet))'));
   ok("墨池／疊印台佇列：網路斷掉的不算失敗，等網路回來、畫面說一聲", // 2026-10-18：連不到主機的那張排回最前面等網路回來（runOne 回 "net"），不管後面有沒有排著的。
-    gen6.includes('if (ok === "net") {') && gen6.includes("await waitOnline(() => !halted && queue[0] === shot") && readFileSync(join(ROOT, "web6/fuse.js"), "utf8").includes("NET_WAIT_TEXT") && readFileSync(join(ROOT, "web6/app.js"), "utf8").includes("waiting: (on) =>"));
+    gen6.includes('if (ok === "net") {') && gen6.includes("await waitOnline(() => !halted && queue[0] === shot") && readFileSync(join(ROOT, "web6/fuse.js"), "utf8").includes("NET_WAIT_TEXT") && readFileSync(join(ROOT, "web6/app.js"), "utf8").includes("waiting: (on, back) => (on || back) && toast(")); // 按停而不等的那次不說「網路回來了」
   const bootCss = readFileSync(join(ROOT, "web/boot.css"), "utf8");
   ok("排字匣預覽幀交疊（上一幀墊底，新的一幀淡進來）", boot.includes("function underlay(el, img)") && bootCss.includes(".shot-img.is-pv-in"));
   ok("排字匣成品從預覽上顯影、等解碼好才開始", boot.includes('img.classList.add("is-developed")') && bootCss.includes("@keyframes shot-develop"));

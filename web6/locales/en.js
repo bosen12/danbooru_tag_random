@@ -2515,6 +2515,9 @@ API 金鑰缺少、無效或權限不足。請檢查助理設定。|The API key 
 等待模型回應逾時。請稍後再試。|Timed out waiting for the model. Try again in a moment.
 模型服務暫時限制請求或額度用完了。請稍後再試，或查看帳號額度。|The model service is limiting requests, or the quota is used up. Try again later, or check the account quota.
 模型回應的格式不完整或無法辨識。請重試或換一個模型。|The model's reply was incomplete or couldn't be read. Try again, or switch models.
+回覆太長，被模型的長度上限切斷了。請把要求拆小一點再試。|The reply hit the model's length limit and was cut off. Try a smaller request.
+模型不願意回答這個內容。請換個說法，或換一個模型。|The model declined to answer this. Rephrase it, or switch models.
+對話超過這個模型能讀的長度。請清除對話後再試。|This chat is longer than the model can read. Clear the chat and try again.
 目前連不上模型服務。請檢查連線設定後再試。|Can't reach the model service. Check the connection settings and try again.
 已停止等待模型回應。|Stopped waiting for the model.
 這項操作只開放給執行墨池的電腦。|Only the computer running Ink Pool can do this.
@@ -2790,6 +2793,7 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 連鎖推理|Chained
 逐張接龍推演：每補一張就放回池裡再推下一張，補多張更連貫不互撞|Step-by-step chaining: each added card feeds back into the next prediction for coherent multi-card fills
 避開重複|Avoid repeats
+現在用不到：花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works when Category is All and the pool has cards.
 連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。|Fewer near-identical sets in long runs, but cards may match a little less closely.
 風格|Style
 批次|Batch

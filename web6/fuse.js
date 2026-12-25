@@ -30,6 +30,7 @@ import {
   shownHeatOfPrompt,
   maxShownHeat,
   heatSubsOf,
+  aiEraOf,
   aiHeatOf,
 } from "./engine.js";
 import { drawWithSeed } from "./draw-with-seed.js";
@@ -5104,7 +5105,9 @@ function wireChrome() {
   $("ai-fill-btn")?.addEventListener("click", () => {
     if (!data || !lib || !lex) return;
     const anchor = $("ai-fill-btn");
-    const currentAiList = () => [...aiFilledFuse].filter((t) => bed.pins.includes(t));
+    // 這次打開面板後單點的牌：下一批建議要配著它們算，「換成這批」也留著；「AI」記號照樣有，清掉補牌清得到。
+    const picked = new Set();
+    const currentAiList = () => [...aiFilledFuse].filter((t) => bed.pins.includes(t) && !picked.has(t));
     const heatRoll = (Math.random() * 0xffffffff) >>> 0 || 1; // 尺度隨機：第一批還沒有種子，每次打開面板擲一次
     openPoolComplete(anchor, {
       getAiCount: () => currentAiList().length,
@@ -5124,11 +5127,11 @@ function wireChrome() {
       query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
         const r = ratingOf(settings);
         const aiRating = settings.ratingFree ? "free" : r;
-        const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
         const hasAi = currentAiList().length > 0;
-        const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t)) : [...bed.pins];
+        const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t) || picked.has(t)) : [...bed.pins];
         const curPins = basePins.filter((tag) => !isCustomTag(tag));
         const aiHeat = aiHeatOf(lex, settings, curPins, Number(seed) || heatRoll);
+        const era = aiEraOf(lex, settings, curPins, Number(seed) || heatRoll);
         const ctxTags = fuseAiContextTags(basePins);
         const pinSet = new Set(basePins);
         const skipSet = new Set(readAiSkip());
@@ -5190,7 +5193,10 @@ function wireChrome() {
         if (!lib.byTag.has(it.tag) || bed.pins.includes(it.tag) || bans.has(it.tag)) return false;
         const beforePins = new Set(bed.pins);
         const { bed: preview } = placeCard(bed, it.tag, deps());
-        for (const t of preview.pins) if (!beforePins.has(t)) aiFilledFuse.add(t);
+        for (const t of preview.pins) if (!beforePins.has(t)) {
+          aiFilledFuse.add(t);
+          picked.add(t);
+        }
         saveAiFilledFuse();
         place(it.tag, btnEl || null);
         return true;
@@ -5214,7 +5220,7 @@ function wireChrome() {
         }
       },
       onReplace: (items) => {
-        const anchors = bed.pins.filter((t) => !aiFilledFuse.has(t));
+        const anchors = bed.pins.filter((t) => !aiFilledFuse.has(t) || picked.has(t));
         const anchorSet = new Set(anchors);
         const aw = {};
         for (const t of anchors) if (bed.weights?.[t] && bed.weights[t] !== 1) aw[t] = bed.weights[t];
@@ -5230,7 +5236,7 @@ function wireChrome() {
         }
         if (!added.length) return;
         aiFilledFuse.clear();
-        for (const t of sim) if (!anchorSet.has(t)) aiFilledFuse.add(t);
+        for (const t of sim) if (!anchorSet.has(t) || picked.has(t)) aiFilledFuse.add(t);
         saveAiFilledFuse();
         applyDeck({ name: "AI補牌", tags: [...anchors, ...added], weights: aw }, null, {
           fresh: true,

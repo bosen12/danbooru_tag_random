@@ -110,9 +110,10 @@ export function createGenerator(hooks) {
   let fails = 0;
   // 手上兩張（正在畫的、提早送的）可能同時在等網路：開始等、等到了各只說一次。
   let netWaits = 0;
-  const netWaiting = (on) => {
+  // back：真的等到網路回來了；按停、拿掉而不等的是 false，不要說「網路回來了」。
+  const netWaiting = (on, back = true) => {
     netWaits += on ? 1 : -1;
-    if (netWaits === (on ? 1 : 0)) hooks.waiting?.(on);
+    if (netWaits === (on ? 1 : 0)) hooks.waiting?.(on, back);
   };
   // 底模不在、伺服器換了一顆：同一顆只說一次。
   const swappedSaid = new Set();
@@ -680,7 +681,7 @@ async function waitOnline(still, onWait, signal = null) {
       window.addEventListener("online", done);
     });
   }
-  if (said && onWait) onWait(false);
+  if (said && onWait) onWait(false, still());
   return said;
 }
 

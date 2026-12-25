@@ -5117,7 +5117,7 @@ body[data-dragging="true"] .library[data-over="true"] {
   font: inherit;
   font-size: var(--text-xs);
   cursor: pointer;
-  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
 }
 
 .rf-seg[aria-pressed="true"] {
@@ -5472,6 +5472,11 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
 
 .aif-style-btn[aria-pressed="true"] {
   border-color: var(--color-accent-text);
+}
+
+/* 現在用不到（只補一個花色、合成池沒有牌）：畫淡，開關的亮滅照留。 */
+.aif-style-btn.is-idle {
+  opacity: 0.5;
 }
 
 .aif-foot {

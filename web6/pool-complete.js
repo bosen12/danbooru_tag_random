@@ -357,13 +357,14 @@ export function openPoolComplete(
     t("暗房風味")
   );
   // 避開重複（V7.3）：跟 mochi.aiFill.v1 分開存（hand-memory.js）。切換從下一批起生效，畫面上這批不重算。
+  const AVOID_TIP = "連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。";
   const avoidBtn = el(
     "button",
     {
       class: "rf-seg pressable aif-style-btn",
       type: "button",
       "aria-pressed": avoidRepeats() ? "true" : "false",
-      title: t("連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。"),
+      title: t(AVOID_TIP),
       onclick: () => {
         setAvoidRepeats(!avoidRepeats());
         paintControls();
@@ -546,11 +547,20 @@ export function openPoolComplete(
     }, 220);
   });
 
+  // 只補一個花色、或合成池沒有牌時，伺服器用不到整手牌記憶（tag_completer.py 的 planned、p_empty）：
+  // 「避開重複」畫淡並說明。還是可以切，存的開關不動。第一批還沒回來、沒算成時不知道池子，先不畫淡。
+  function paintAvoid() {
+    const idle = state.section !== "all" || (meta.answered && !meta.fault && meta.available && meta.poolCount === 0);
+    avoidBtn.classList.toggle("is-idle", idle);
+    avoidBtn.title = t(idle ? "現在用不到：花色選「全部」、合成池裡有牌時才有作用。" : AVOID_TIP);
+  }
+
   function paintControls() {
     secBtns.forEach((b, i) => b.setAttribute("aria-pressed", SECTIONS[i][0] === state.section ? "true" : "false"));
     modeBtns.forEach((b, i) => b.setAttribute("aria-pressed", MODES[i][0] === state.mode ? "true" : "false"));
     chainBtn.setAttribute("aria-pressed", state.chain ? "true" : "false");
     avoidBtn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
+    paintAvoid();
     qualBtn.hidden = !meta.hasQualityCond;
     qualBtn.setAttribute("aria-pressed", state.quality === "top" ? "true" : "false");
     darkroomBtn.hidden = !meta.hasDarkroom;
@@ -737,6 +747,7 @@ export function openPoolComplete(
         oovTags: Array.isArray(res.oovTags) ? res.oovTags : [],
         ms: Number(res.ms) || 0,
         poolCount: Number(res.poolCount) || 0,
+        answered: true,
       };
       items = Array.isArray(res.items) ? res.items : [];
     } else {

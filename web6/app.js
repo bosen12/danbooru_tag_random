@@ -22,6 +22,7 @@ import {
   identityBans,
   isCharacter,
   bringsCharacterLook,
+  aiEraOf,
   aiHeatOf,
   insertTriggerAfterCast,
   randomSeed,
@@ -80,6 +81,7 @@ import { mountGroupPicks } from "./group-picks.js";
 import { syncGroupPicks, picksKey } from "./group-picks-sync.js";
 import { handTools } from "./hand-tools.js";
 import { openPaste, listenPaste, parsePrompt } from "./paste-prompt.js";
+import { ENGLISH_ALIASES } from "./english-names.js";
 import { mountQuickParse } from "./quick-parse.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive, stepWeight } from "./weights.js";
 import { favButton } from "./album-save.js";
@@ -3647,7 +3649,7 @@ const generator = createGenerator({
     renderGoBar();
   },
   // 網路斷了：佇列停在原地等，回來就接著印（見 gen.js waitOnline）。
-  waiting: (on) => toast(on ? "連不到主機，網路回來就接著印…" : "網路回來了，接著印", { later: true }),
+  waiting: (on, back) => (on || back) && toast(on ? "連不到主機，網路回來就接著印…" : "網路回來了，接著印", { later: true }),
   // 重印的那張底模已經不在，伺服器換了一顆畫（gen.js 的 finish）。
   ckptSwapped: (from, to) => toast(`原本的底模 ${modelName(from)} 不在了，這張用 ${modelName(to)} 印`, { later: true }),
   // ComfyUI 沒開、重開中：一樣停在原地等，燈號回綠就接著印（見 gen.js waitComfy）。無限抽不會因此停掉。
@@ -4273,12 +4275,14 @@ function assistantCtx() {
       add(nameIndex, c.zh, c.tag);
     }
   }
+  const aliasTag = (key) => (lib.byTag.has(ENGLISH_ALIASES.get(key)) ? ENGLISH_ALIASES.get(key) : undefined);
   function resolveTag(tag) {
     if (lib.byTag.has(tag) || isCustomTag(tag)) return tag;
     indexNames();
     const key = tagKey(tag);
     // 正式 tag 優先。正規化後重名就留原字，不能猜是哪張。
-    return (tagIndex.has(key) ? tagIndex.get(key) : nameIndex.get(key)) ?? tag;
+    // 都對不到再認英文的另一種說法（silver hair → grey hair），跟貼上提示詞同一張表。
+    return (tagIndex.has(key) ? tagIndex.get(key) : nameIndex.get(key)) ?? aliasTag(key) ?? tag;
   }
   const offIn = (section, off = settings.offGroups || []) => off.filter((key) => key.startsWith(`${section}:`));
   const countOf = (section) => ({ n: settings.counts[section], offGroups: offIn(section), lit: skeletonLit(settings, section) });
@@ -4854,11 +4858,11 @@ async function drawBatchNow(gen, intent, epoch) {
     }
     return null;
   };
-  const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed, cast = intent.settings }) => {
+  const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed, cast = intent.settings, groupBans = [] }) => {
     const rNow = ratingOf(intent.settings);
     const aiRatingNow = intent.settings.ratingFree ? "free" : rNow;
     const aiHeat = aiHeatOf(lex, intent.settings, queryTags, aiSeed);
-    const eraNow = eraOverride || (intent.settings.eraMix || !Array.isArray(intent.settings.eras) || intent.settings.eras.length !== 1 ? "mixed" : intent.settings.eras[0]);
+    const eraNow = eraOverride || aiEraOf(lex, intent.settings, queryTags, aiSeed);
     const avoidMainNow = [...new Set([...batchAiMain, ...recentAutoAiAvoid.filter(isMainAvoidTag)])].slice(0, 10);
     const avoidSideNow = [...new Set([...batchAiSide, ...recentAutoAiAvoid.filter((t) => !isMainAvoidTag(t))])].slice(0, 12);
     const avoidNow = [...avoidMainNow, ...avoidSideNow];
@@ -4895,7 +4899,7 @@ async function drawBatchNow(gen, intent, epoch) {
           focusTags: aiFillOrder === "engine" ? [...intent.pool] : [],
           reroll: true,
           limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
-          exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans, ...aiHeat.exclude, ...castExclude(lex, cast, queryTags)])],
+          exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans, ...aiHeat.exclude, ...castExclude(lex, cast, queryTags), ...groupBans])],
         }),
       });
       if (epoch !== drawEpoch) return null;
@@ -4926,11 +4930,19 @@ async function drawBatchNow(gen, intent, epoch) {
     }
     const seed = randomSeed();
     const aiSeed = ((seed ^ Math.imul(i + 1, 2654435761)) >>> 0) || 1;
+    const keepGroups = intent.settings.samePerson && firstGroupIds?.feature ? { feature: firstGroupIds.feature } : null;
+    // usable：整組一起時，跳過在這份設定下一張都抽不到的組（不然那一段靜靜變回一般抽法）。
+    const grouped = withGroupPools(withFavChars(intent.settings), intent.groups, seed, { keep: keepGroups, usable: groupUsable });
     // 模式 1（AI先）：先以骨架推演連貫劇本當暫時釘選，再交給規則引擎補齊剩餘張數。
     if (aiFillEnabled && aiFillOrder === "ai") {
       const anchorSnapshot = new Set(pins);
       const queryTags = [...pins].filter((t) => !isCustomTag(t));
-      const gotAi = await fetchAiSuggestions(queryTags, banned, { aiSeed });
+      // 勾了群組的那幾段不讓 AI 補，留給引擎照群組抽：AI 補的牌算釘選，佔滿那一格，群組的牌就放不進去。
+      // 那一段設成 0 張時引擎本來就不抽，照舊讓 AI 補。
+      const groupBans = grouped.groupPools
+        ? lex.data.tags.filter((it) => grouped.groupPools[it.section]?.length && grouped.counts?.[it.section] > 0).map((it) => it.tag)
+        : [];
+      const gotAi = await fetchAiSuggestions(queryTags, banned, { aiSeed, groupBans });
       if (epoch !== drawEpoch) break;
       if (gotAi?.items?.length) {
         const addedThisShot = [];
@@ -4952,9 +4964,6 @@ async function drawBatchNow(gen, intent, epoch) {
         }
       }
     }
-    const keepGroups = intent.settings.samePerson && firstGroupIds?.feature ? { feature: firstGroupIds.feature } : null;
-    // usable：整組一起時，跳過在這份設定下一張都抽不到的組（不然那一段靜靜變回一般抽法）。
-    const grouped = withGroupPools(withFavChars(intent.settings), intent.groups, seed, { keep: keepGroups, usable: groupUsable });
     const drawSettings = intent.relatedTags?.length ? { ...grouped, relatedFill: { ...grouped.relatedFill, tags: intent.relatedTags } } : grouped;
     // 背景執行緒抽（draw-pool.js）：抽的時候畫面照常動、按得到。抽不了才在這邊抽（結果一樣）。
     // ifReady：背景執行緒的詞庫還沒建好（慢手機剛開頁）就直接在這邊抽，不乾等。
@@ -7227,7 +7236,9 @@ onAiSkipChange(() => {
 $("pool-ai-fill")?.addEventListener("click", () => {
   if (!data || !lib || !lex) return;
   const anchor = $("pool-ai-fill");
-  const currentAiList = () => [...aiFilled].filter((t) => pool.has(t));
+  // 這次打開面板後單點的牌：下一批建議要配著它們算，「換成這批」也留著；「AI」記號照樣有，清掉補牌清得到。
+  const picked = new Set();
+  const currentAiList = () => [...aiFilled].filter((t) => pool.has(t) && !picked.has(t));
   const heatRoll = randomSeed(); // 尺度隨機：第一批還沒有種子，每次打開面板擲一次
   openPoolComplete(anchor, {
     getAiCount: () => currentAiList().length,
@@ -7251,12 +7262,12 @@ $("pool-ai-fill")?.addEventListener("click", () => {
     query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
       const r = ratingOf(settings);
       const aiRating = settings.ratingFree ? "free" : r;
-      const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
       // 若池裡已有補牌，以「使用者自選的骨架牌」為推演基準（不會被上次補牌越滾越偏，方便一鍵換批）
       const hasAi = currentAiList().length > 0;
-      const baseSet = hasAi ? new Set([...pool].filter((t) => !aiFilled.has(t))) : new Set(pool);
+      const baseSet = hasAi ? new Set([...pool].filter((t) => !aiFilled.has(t) || picked.has(t))) : new Set(pool);
       const queryTags = [...baseSet].filter((tag) => !isCustomTag(tag));
       const aiHeat = aiHeatOf(lex, settings, queryTags, Number(seed) || heatRoll);
+      const era = aiEraOf(lex, settings, queryTags, Number(seed) || heatRoll);
       const ctxTags = aiContextTags(baseSet, r);
       const skipSet = new Set(readAiSkip());
       const resp = await fetch("/api/complete", {
@@ -7314,7 +7325,10 @@ $("pool-ai-fill")?.addEventListener("click", () => {
     onPickOne: (it, rect) => {
       if (pool.has(it.tag) || bans.has(it.tag) || !lib.byTag.has(it.tag)) return false;
       const next = applyPin(lex, pool, bans, it.tag, pinOpts());
-      for (const t of next.pinned) if (!pool.has(t)) aiFilled.add(t);
+      for (const t of next.pinned) if (!pool.has(t)) {
+        aiFilled.add(t);
+        picked.add(t);
+      }
       saveAiFilled();
       pin(it.tag);
       flyInto(it.tag, rect || null);
@@ -7336,7 +7350,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
     },
     onReplace: (items) => {
       const before = { orderedPins, pool: [...pool], bans: [...bans], weights: new Map(weights), ai: [...aiFilled] };
-      const anchors = new Set([...pool].filter((t) => !aiFilled.has(t)));
+      const anchors = new Set([...pool].filter((t) => !aiFilled.has(t) || picked.has(t)));
       const added = [];
       let sim = new Set(anchors);
       let banned = new Set(bans);
@@ -7352,7 +7366,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       pool = sim;
       bans = banned;
       aiFilled.clear();
-      for (const t of pool) if (!anchors.has(t)) aiFilled.add(t);
+      for (const t of pool) if (!anchors.has(t) || picked.has(t)) aiFilled.add(t);
       saveAiFilled();
       poolNote = null;
       commitPins();
@@ -7467,6 +7481,7 @@ function reorderPoolInsert(beforePoolSet, nextPinned, insertAt) {
   return { pinned: ordered, addedCount: addedNow.length };
 }
 
+const typeEraRoll = randomSeed(); // 打字時的補牌提示：勾好幾個時代時挑哪一個，整頁用同一次的結果，提示才不會一直跳
 poolType = mountPoolType($("pool-type"), {
   getState: () => {
     const r = ratingOf(settings);
@@ -7618,7 +7633,6 @@ poolType = mountPoolType($("pool-type"), {
     if (!data || !lib || !lex) return { items: [], available: false };
     const r = ratingOf(settings);
     const aiRating = settings.ratingFree ? "free" : r;
-    const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
     let savedStyle = "base";
     let savedMode = "balanced";
     let savedQuality = "neutral";
@@ -7632,6 +7646,7 @@ poolType = mountPoolType($("pool-type"), {
     }
     const queryTags = [...pool].filter((tag) => !isCustomTag(tag));
     const aiHeat = aiHeatOf(lex, settings, queryTags);
+    const era = aiEraOf(lex, settings, queryTags, typeEraRoll);
     const ctxTags = aiContextTags(pool, r);
     const skipSet = new Set(readAiSkip());
     const resp = await fetch("/api/complete", {
