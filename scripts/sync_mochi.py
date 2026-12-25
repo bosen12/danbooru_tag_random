@@ -32,7 +32,7 @@ WEB = ROOT / "web"
 ROOT_FILES = ["server.py", "assistant.py", "card_usage.py", "card_decks.py", "card_groups.py", "card_art_custom.py", "custom_cards.py", "discord_routes.py", "negative_prompts.py", "file_lock.py", "gen_log.py", "lora_scan.py", "recipes.py", "image_parse.py", "pixai_tagger.py", "setup_tasks.py", "data_import.py", "workflows.py", "prompt_formats.py", "hardban.py", "engine_host.py", "civitai_meta.py", "era_policy.py", "reroll_policy.py", "scene_plan.py", "tag_completer.py", "config.example.json"]
 # 啟動檔與伺服器會叫到的腳本（卡面下載與烘焙、放大模型、姿勢參考、修臉節點、ComfyUI 的 LoRA Manager）。
 SCRIPT_FILES = [
-    "fill_replay.py", "replay_series.py",
+    "fill_replay.py", "replay_series.py", "replay_odds.py",
     "app_config.py", "fetch_engine_runtime.py", "fetch_engine_model.py", "fetch_tagger_runtime.py", "bake_card_art.py", "card_thumbnails.py", "fetch_card_art.py", "card_art_pack.json", "fetch_pose_assets.py", "fetch_face_detailer.py", "fetch_tagger.py",
     "fetch_upscale_model.py", "card_art.mjs", "card_jobs.json", "card-art-check.bat", "bake-cards-window.bat",
     "fetch-cards-window.bat", "upscale-model-check.bat", "fetch-upscale-window.bat", "pose-assets-check.bat",
