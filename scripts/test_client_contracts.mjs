@@ -2293,7 +2293,7 @@ const ALBUM_FIXTURE = [
               card.includes('.card[data-tilt="on"] {') && card.includes("perspective(560px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))") &&
               ["app.js", "fuse.js", "book.js"].every((f) => readFileSync(join(ROOT, "web6", f), "utf8").includes('import { attachTilt } from "./card-tilt.js";')));
           ok("抽牌的主秀：手動按（不是無限抽自動接）、電腦上才演，牌飛進最上面那一格、最後一張落地那一格暈開墨光",
-            app.includes("if (!narrow && !intent.auto && epoch === drawEpoch) {") && app.includes("function dealInto(shot, node)") && app.includes('frame.classList.add("is-dealt");'));
+            app.includes("if (!narrow && !intent.auto && epoch === drawEpoch) {") && app.includes("function dealInto(shot, node, done = () => {})") && app.includes('frame.classList.add("is-dealt");'));
         }
         ok("models.css 的轉場、動畫也用時間 token", !motionRaw.length && !/cubic-bezier\(/.test(models), motionRaw.join(" | "));
       }
