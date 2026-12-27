@@ -41,7 +41,7 @@ st._engine_in_use = lambda: False
 def reset(codes: dict, comfy=True, local=True, lm=False, pose_loaded=False) -> list:
     """codes：('fetch_card_art.py','--check') → 退出碼。回傳跑過的指令。"""
     ran = []
-    world = {"lm": lm, "pose": pose_loaded, "face": False}
+    world = {"lm": lm, "pose": pose_loaded, "face": False, "tagger": False}
 
     def fake_run(key, args, show=True):
         ran.append(tuple(args))
@@ -56,6 +56,7 @@ def reset(codes: dict, comfy=True, local=True, lm=False, pose_loaded=False) -> l
     st.lora_manager_running = lambda: world["lm"]
     st.pose_node_loaded = lambda: world["pose"]
     st.face_node_loaded = lambda: world["face"]
+    st.tagger_node_loaded = lambda: world["tagger"]  # 沒換掉會真的去連 ComfyUI：沒開 ComfyUI 的機器（CI）會一直等
     st._events["cards_done"] = threading.Event()
     for k in st.ORDER:
         st._state[k] = {"state": "idle", "text": ""}
@@ -835,7 +836,7 @@ with patch.object(st, "_thread", lambda fn, *a: fn(*a)):
          "bake": st._bake_general, "bake_adult": st._bake_adult, "bake_chars": st._bake_chars}[key]()
         bad = item(key)
         st._run = done_run
-        reset.world.update(lm=True, pose=True, face=True)
+        reset.world.update(lm=True, pose=True, face=True, tagger=True)
         good = st.answer(key, "retry")[0]
         ok(f"再試一次：{key} 說得出影響，只重跑自己那支", bad["state"] == "error" and bad.get("impact") and good and {r[0] for r in ran} == {script}
            and state(key) != "error", f"{bad} {ran} {st._state[key]}")
