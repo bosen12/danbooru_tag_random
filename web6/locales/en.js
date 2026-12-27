@@ -4312,6 +4312,8 @@ LoRA 觸發詞|LoRA trigger
 分級改成{0}|Set rating to {0}
 時代改成「混合」：{0}放回來了，不同時代的牌可以一起出現|Era set to Mixed: {0} back in the pool; cards from different eras can appear together
 從{0}帶來 {1} 張牌，換掉了原本的 {2} 張|Pinned {1} cards from {0}, replacing the {2} you had
+從{0}帶來 {1} 張牌，換掉了原本的 {2} 張和 {3} 個自由詞|Pinned {1} cards from {0}, replacing the {2} you had and your free text ({3})
+從{0}帶來 {1} 張牌，換掉了原本的 {2} 個自由詞|Pinned {1} cards from {0}, replacing your free text ({2})
 「{0}」在{1}看不到|“{0}” is hidden at {1}
 一共 {0} 張搜得到的被擋住；{1}以上才有，或打開分級左邊的「不限制」。|{0} matching cards are hidden; they appear at {1} and above, or turn on No limit next to the rating.
 {0}以上才有，或打開分級左邊的「不限制」。|Appears at {0} and above, or turn on No limit next to the rating.
@@ -4695,6 +4697,10 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 {0}・看這張牌|{0!} · View this card
 時代：{0}|Era: {0}
 這張用 {0}|This image used {0!}
+詞庫沒有的字也帶來了：{0!}|Words outside the lexicon came along: {0!}
+這幾個字不能用，沒帶來：{0!}|These words aren't allowed and were left out: {0!}
+照原來的牌印一張，引擎和 AI 都不多補。改牌、換種子或收起這張便條，就照平常抽。|Prints one image from the original cards; the engine and AI add nothing. Change the cards or seed, or close this note, to draw as usual.
+照原來的牌印，引擎和 AI 都不多補。改牌或收起這張便條，就照平常抽。|Prints the original cards; the engine and AI add nothing. Change the cards or close this note to draw as usual.
 換不了模型：{0}|Could not switch models: {0}
 換好了，但這台找不到：{0}|Switched, but this computer is missing: {0!}
 這台找不到 {0}，其他照那張|Missing {0!} here; everything else matches

@@ -48,7 +48,7 @@ function harness() {
     setTimeout: fn => { const id = ++sequence; timers.set(id, fn); return id; },
     clearTimeout: id => timers.delete(id),
     document: { hidden: false, activeElement: null, getElementById: () => ({ scrollIntoView() {} }) },
-    settings: { n: 12, samePerson: true, width: 832 }, orderedPins: false, pool: new Set(["pinned"]), bans: new Set(["blocked"]),
+    settings: { n: 12, samePerson: true, width: 832 }, orderedPins: false, recipeLive: null, pool: new Set(["pinned"]), bans: new Set(["blocked"]),
     lex: {}, HARD_BANNED: [], stopAsked: false, shots: [],
     haptic() {}, randomSeed: () => ++seed, genSeed: value => value,
     identityPins: () => new Set(["identity"]), identityBans: () => new Set(["other"]),
@@ -613,6 +613,35 @@ test("the actual idle-page Stop button cancels preparation before generation", a
   await h.drain(); await pending;
   assert.equal(h.sent.length, 0);
   assert(!!!findText(h.wallBusy.children, "停"));
+});
+
+test("reprinting an image adds nothing: AI fill and section counts sit out that round", async () => {
+  const h = harness();
+  const text = readFileSync(existsSync(new URL("../web6/app.js", import.meta.url)) ? new URL("../web6/app.js", import.meta.url) : new URL("../web/app.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const from = text.indexOf("const asPrinted = ");
+  h.ctx.normTag = (s) => s.trim().toLowerCase();
+  h.ctx.lib = { byTag: new Map([["pinned", {}], ["1boy", {}]]) };
+  vm.runInContext(text.slice(from, text.indexOf("\n/**\n * 照這張再印（作品冊", from)), h.ctx);
+  Object.assign(h.ctx.settings, { n: 4, counts: { env: 3, pose: 2 } });
+  Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillN: 15, autoAiFillOrder: "ai" });
+  let asked = 0;
+  Object.assign(h.ctx, { fetch: async () => { asked++; throw new Error("offline"); }, genSeed: () => 7, recipeLive: { key: "", sent: false }, currentTriggerText: () => "Pinned, glow", poolExtras: () => "glow, moon gate" });
+  const draw = h.ctx.drawWithSeed, triggers = [];
+  h.ctx.drawWithSeed = (...a) => ({ ...draw(...a), positive: "pinned, 1boy, masterpiece", sections: { subject: ["pinned", "1boy"] } });
+  const make = h.ctx.makeShot;
+  h.ctx.makeShot = (drawn, seed, pins, snapshot, ...rest) => { triggers.push(snapshot.trigger); return make(drawn, seed, pins, snapshot, ...rest); };
+  h.ctx.shots.push({ status: "done" });
+  h.ctx.PRINTED = new Set(["done"]);
+  h.ctx.printKey = () => "same";
+  const pending = h.ctx.drawBatch(true);
+  await h.drain(); const made = await pending;
+  assert.equal(asked, 0, "AI fill is not asked");
+  assert.deepEqual({ ...h.records[0].settings.counts }, { env: 0, pose: 0 });
+  assert.deepEqual({ ...h.ctx.settings.counts }, { env: 3, pose: 2 }, "the user's own counts stay");
+  assert.equal(made.length, 1, "a fixed seed prints one, not four copies");
+  assert.equal(made[0].positive, "pinned, masterpiece", "cards the engine slipped in are taken out");
+  assert.deepEqual(triggers, ["glow, moon gate"], "words already in the cards or trigger are sent once");
+  assert.equal(h.sent.length, 1, "the first reprint is sent even though the original is still on the wall");
 });
 
 test("waiting for ComfyUI is not reported as printing", () => {
