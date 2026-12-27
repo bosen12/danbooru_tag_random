@@ -277,7 +277,7 @@ try {
       const d = D.drawWithSeed(lex, settings, new Set(), new Set(), 12345, { trace: true });
       // 跟墨池的成品一樣只收牌：品質詞、分級詞不算（app.js 的 makeShot）。
       const tags = [...new Set(['subject', 'feature', 'clothing', 'pose', 'env', 'style'].flatMap((k) => d.sections[k] || []))];
-      S.saveShots([{ id: 'fx-done', seed: 12345, positive: d.positive, mine: [], drawn: tags.map((tag) => ({ tag, src: 'random' })), era: d.era, rating: 'general', width: 832, height: 1216, loras: [], ckpt: '', status: 'done', image: '/api/image?filename=fx.png&type=output', at: new Date().toISOString() }]);
+      S.saveShots([{ id: 'fx-done', seed: 12345, positive: d.positive, mine: [], drawn: tags.map((tag, i) => ({ tag, src: i % 2 ? 'ai' : 'random' })), era: d.era, rating: 'general', width: 832, height: 1216, loras: [], ckpt: '', status: 'done', image: '/api/image?filename=fx.png&type=output', at: new Date().toISOString() }]);
       // 要換的那張：自己抽到、也沒帶別張進來的。荷葉邊枕頭會帶出枕頭：換枕頭會再被帶回來，換荷葉邊枕頭則是枕頭已經佔著那一格。
       const source = new Map(d.trace.kept.map((k) => [k.tag, k.source]));
       const parents = new Set(d.trace.kept.map((k) => k.parent).filter(Boolean));
@@ -309,6 +309,10 @@ try {
     assert.ok(!after.includes(tag), 'the clicked card is gone');
     const kept = before.tags.filter((t) => t !== tag && !fresh.swap.from.includes(t));
     assert.ok(kept.every((t) => after.includes(t)), 'every other card stays');
+    // 留下的牌照舊標「AI 補」，換上來的是引擎抽的，不標。
+    const srcOf = new Map(fresh.drawn.map((d) => [d.tag, d.src]));
+    assert.ok(kept.every((t) => (srcOf.get(t) === 'ai') === (before.tags.indexOf(t) % 2 === 1)), 'Smart Fill marks stay on the kept cards');
+    assert.ok(fresh.swap.to.every((t) => srcOf.has(t) && srcOf.get(t) !== 'ai'), 'the new card is not marked as Smart Fill');
     assert.ok(blocked.some((u) => new URL(u).pathname === '/api/gen'), 'a printed shot is sent to print again (blocked in test)');
     await page.waitForTimeout(300);
     await shot(page, 'mochi-wall-swapped.png');
