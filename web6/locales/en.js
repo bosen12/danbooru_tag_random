@@ -2193,6 +2193,8 @@ GitHub 開源|Open source on GitHub
 繼續編輯|Keep editing
 貼上分享碼|Paste share code
 還沒有自製牌|No custom cards yet
+讀不到自製牌|Couldn't load custom cards
+網路斷了，或伺服器沒開。讀到了就會自己出現。|The network dropped or the server is not running. They'll appear once it's back.
 把常用的幾張牌（可以調權重）加上詞庫沒有的字，包成一張自己的牌；墨池、疊印台放進去就是那幾張。|Bundle cards you use together (with weights) plus words the lexicon lacks into one card of your own. Put it in the Ink Pool or Fuse Bed and you get those cards.
 名字，例如：法琳海邊|Name, e.g. Falin at the beach
 名字|Name
@@ -2296,6 +2298,10 @@ ComfyUI 沒開：先用拼貼卡面，之後再回來烤。|ComfyUI isn’t runn
 群組名字|Group name
 群組名字（直接改）|Group name (edit here)
 讀取群組…|Loading groups…
+讀不到群組：網路斷了，或伺服器沒開|Couldn't load groups: the network dropped or the server is not running
+讀不到群組 · 重試|Couldn't load groups · Retry
+· 讀不到，按這裡重試|· Couldn't load. Click to retry
+群組讀到了|Groups loaded
 空的|Empty
 空|Empty
 空的群組|Empty group
@@ -4820,6 +4826,7 @@ ComfyUI 不收：{0}|ComfyUI rejected it: {0!}
 完成 · {0} 張|Done · {0} cards
 建好「{0!}」：點{1}的牌加進去，名字可以直接改|Created “{0!}”. Tap {1} cards to add them; rename it right here
 刪掉「{0!}」|Deleted “{0!}”
+「{0!}」有 {1} 筆改動沒存進去：這組可能已經在別的地方刪掉了|Changes to “{0!}” weren't saved ({1}): the group may have been deleted elsewhere
 從「{0!}」拿掉|Remove from “{0!}”
 加進「{0!}」|Add to “{0!}”
 從「{0!}」拿掉了|Removed from “{0!}”

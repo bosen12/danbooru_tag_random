@@ -8,6 +8,7 @@
 import { HARD_BANNED } from "./card-art.js";
 import { matchRank, cardMatches, CARD_SUIT_INFO } from "./cards.js";
 import { ENGLISH_ALIASES } from "./english-names.js";
+import { keepTrying } from "./synced-list.js";
 
 export const CUSTOM = "custom:";
 export const isCustomTag = (t) => typeof t === "string" && t.startsWith(CUSTOM);
@@ -24,13 +25,14 @@ CARD_SUIT_INFO.custom ||= { zh: "自製", glyph: "製" };
 
 let cache = null;
 let loading = null;
+let failed = false; // 上一次讀取沒讀到
 const listeners = new Set();
 
 /**
  * 讀伺服器上的自製牌（同一頁只讀一次；force 再讀）。
  * 讀不到（503、斷線、回來的樣子不對）：不當成「沒有自製牌」通知大家 —— 以前別的分頁存了一張、這頁重讀剛好 503，
  * 收到空清單的墨池把池裡還在的自製牌拿掉存檔（第五輪 Astra 找到）。有讀過就照舊用上一次的；
- * 第一次就讀不到回空陣列但不記下來，下一次照樣再讀。
+ * 第一次就讀不到回空陣列但不記下來，下一次照樣再讀；也會隔幾秒自己再試（customFailed 時畫面要說「讀不到」，不是「還沒有」）。
  */
 export function loadCustom({ force = false, strict = false } = {}) {
   if (cache && !force) return Promise.resolve(cache);
@@ -39,12 +41,18 @@ export function loadCustom({ force = false, strict = false } = {}) {
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
     .then((j) => (Array.isArray(j?.cards) ? set(j.cards) : Promise.reject(new Error("bad list"))))
     .catch((err) => {
+      failed = true;
+      again.later();
       if (strict) throw err;
       return cache || [];
     })
     .finally(() => (loading = null));
   return loading;
 }
+
+/** 試過、但從來沒讀到過：畫面要說「讀不到自製牌」。讀到之後 onCustomChange 會通知。 */
+export const customFailed = () => failed && cache === null;
+const again = keepTrying(() => loadCustom(), customFailed);
 
 export const customList = () => cache || [];
 export const customById = (id) => customList().find((c) => c.id === id) || null;
@@ -58,6 +66,8 @@ export function onCustomChange(fn) {
 
 function set(list) {
   cache = list;
+  failed = false;
+  again.done();
   for (const fn of listeners) {
     try {
       fn(list);
