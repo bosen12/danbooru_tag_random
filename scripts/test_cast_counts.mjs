@@ -207,6 +207,49 @@ const boyChars = settings({ girl: false, boy: true, drawCharacter: true });
   ok("衝突檢查：2girls＋multiple girls 不重複加", contradictions(lex, ["2girls", "multiple girls", "threesome"]).some((c) => c[0] === "cast_need" && c[1] === "threesome"));
 }
 
+// --- 不分性別的種族（2026-12-27）---------------------------------------------
+// 精靈、鬼、吸血鬼以前寫成男性專用，放「1girl＋elf」25/25 手都多一個男生。
+{
+  const NEUTRAL = ["elf", "dark elf", "vampire", "oni", "ogre", "troll", "kobold", "centaur", "satyr", "demon",
+    "werewolf", "lamia", "zombie", "skeleton", "alien", "tanuki"];
+  const bad = [];
+  for (const race of NEUTRAL) {
+    for (const seed of SEEDS) {
+      for (const [who, s, pins, girls, boys] of [
+        ["1girl", girl, ["1girl", race], true, false], ["只設女", girl, [race], true, false],
+        ["1boy", boy, ["1boy", race], false, true], ["只設男", boy, [race], false, true],
+      ]) {
+        const tags = tagsOf(drawOne(lex, s, new Set(pins), new Set(), mulberry32(seed), seed));
+        if (!tags.has(race) || genderCount(tags, true) > 0 !== girls || genderCount(tags, false) > 0 !== boys) bad.push(`${who}＋${race} ${seed}`);
+      }
+    }
+  }
+  ok("放精靈、鬼、吸血鬼…：女生就是女的、男生就是男的，不多補人", bad.length === 0, bad.slice(0, 6).join(" | "));
+  const dwarf = tagsOf(drawOne(lex, girl, new Set(["1girl", "dwarf"]), new Set(), mulberry32(1), 1));
+  ok("以男生為主的種族（矮人…）照舊帶男生", genderCount(dwarf, false) > 0, [...dwarf].join(", "));
+
+  // 引擎自己補的時候照舊只在有男生時出現；群組是使用者自己勾的，只有女生也放得進去。
+  const raceOnly = { sceneMode: "diverse", counts: { subject: 0, feature: 1, pose: 0, clothing: 0, env: 0 },
+    offGroups: ["feature:hair_len", "feature:hair_color", "feature:hair_style", "feature:eyes", "feature:body_f", "feature:skin", "feature:makeup", "feature:job"] };
+  const drawn = (over, n, groupPools) => {
+    const hit = new Set();
+    for (let seed = 1; seed <= n; seed += 1) {
+      const tags = tagsOf(drawOne(lex, { ...settings({ ...raceOnly, ...over }), groupPools }, new Set(), new Set(), mulberry32(seed), seed));
+      for (const t of NEUTRAL) if (tags.has(t)) hit.add(t);
+    }
+    return hit;
+  };
+  const alone = drawn({ girl: true, boy: false }, 150);
+  ok("只有女生、池子空著：這些種族不會自己跑出來", alone.size === 0, [...alone].join(", "));
+  ok("只有男生、池子空著：照舊抽得到", drawn({ girl: false, boy: true }, 150).size > 0);
+  ok("群組裡的精靈：只有女生也放得進去", drawn({ girl: true, boy: false }, 5, { feature: ["elf"] }).has("elf"));
+
+  // 卡面還是當初畫的男生：提示詞沒變，已經有圖的人不會被當成舊版重抓。
+  const jobsFile = new Map(JSON.parse(readFileSync(join(ROOT, "scripts", "card_jobs.json"), "utf8")).map((j) => [j.tag, j.positive]));
+  const redrawn = NEUTRAL.filter((t) => !jobsFile.get(t)?.startsWith("1boy, solo, adult male, "));
+  ok("這些種族的卡面提示詞照舊", redrawn.length === 0, redrawn.join(", "));
+}
+
 if (failed) {
   console.error(`\n${failed} failed`);
   process.exit(1);
