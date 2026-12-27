@@ -5,11 +5,24 @@ import { searchCards } from "./cards.js";
 import { toast } from "./ui.js";
 import { h, act, pct, put, pctN, say, btn, stopBtn, viewHead, memo, odds, wilson, differs } from "./replay-kit.js";
 import { t, english } from "./i18n.js";
+import { ratingBlocked } from "./rules/rating.js";
 
 const RUN = 200, CHAINS = 40, ROUNDS_MAX = 30, DROP_RUNS = 100, DROP_MAX = 8, WANT_MAX = 6, PAIRS_MIN = 10;
 const SOLO = "solo";
 const LIVE_EVERY = 240; // 補牌中數字最快多久更新一次
 const LIST_EVERY = 900; // 補牌中清單最快多久重排一次
+const SUIT = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景" };
+/** 墨池帶過來的「不補」各是為什麼（app.js replayHandoff 的 skipWhy，一張牌一個字母）。z 是那張牌的花色。 */
+const WHY = {
+  b: () => "這張在你的廢字簍裡，所以不會補。",
+  s: () => "這張在你的AI補牌跳過清單裡，所以不會補。",
+  m: () => "你沒選男生，這張要有男生，所以不會補。",
+  f: () => "你沒選女生，這張要有女生，所以不會補。",
+  n: () => "你選了要有人物，這張是沒有人的畫面，所以不會補。",
+  l: () => "你開了抽角色，長相留給角色決定，所以不會補。",
+  g: (z) => `你勾了${z}群組，這張不在裡面，所以不會補。`,
+  G: (z) => `你勾了${z}群組，這張在裡面：抽牌時會從群組抽，AI 不會補。`,
+};
 const next = (hands) => hands.reduce((m, x) => Math.max(m, x.chain + 1), 0);
 
 export function mountAi(ctx, root) {
@@ -269,12 +282,34 @@ export function mountAi(ctx, root) {
     drawFine();
   }
 
+  /** 設定不讓它補的話，說出是哪一個設定；不是設定的關係就是空的。 */
+  function whyNot(x) {
+    const { exclude, rating, fill = {} } = R.request, it = lib.byTag.get(x)?.item, from = ctx.from;
+    if (!it) return "";
+    if (it.section === "quality" || it.group === "character") return "AI補牌不補角色和畫質詞。想要就自己放進合成池。";
+    if ((R.off ||= new Set(exclude)).has(x)) {
+      if (ratingBlocked(it, rating === "free" ? "explicit" : rating)) return "這張超過你選的分級，所以不會補。";
+      const at = from ? from.skip.indexOf(x) : -1;
+      if (at < 0 && from?.heatSkip.includes(x)) return "照你選的尺度，這張不會補。";
+      return WHY[from?.skipWhy?.[at]]?.(SUIT[it.section] || "") || "照你在墨池的設定，這張不會補。"; // 舊的分頁帶來的沒寫原因
+    }
+    if (fill.section in SUIT && fill.section !== it.section) return `你選了只補${SUIT[fill.section]}，所以這張不會補。`;
+    const eras = Array.isArray(it.era) ? it.era : [];
+    return fill.era && !fill.eraMix && eras.length && !eras.includes("any") && !eras.includes(fill.era) ? "這張是別的時代的牌，跟現在的時代不合，所以不會補。" : "";
+  }
+  /** 一張都沒補到，又找得到是哪個設定擋的。 */
+  function shut(set, hit) {
+    const x = hit || often(set)?.hit ? null : set.find(whyNot);
+    return !x ? "" : set.length > 1 ? `「${zh(x)}」照現在的設定不會補，所以不會一起出現。` : whyNot(x);
+  }
   const numOf = (p) => (p >= 0.995 ? ">99" : p < 0.01 ? "<1" : p < 0.1 ? String(+(p * 100).toFixed(1)) : String(Math.round(p * 100)));
 
   /** 大卡旁邊那幾句。大數字是連著按的平均，圖裡的比例也拿它比；還沒算好時先用第一次按的、寫明，也先不下評語。0% 的牌只留一句。 */
   function words(set, { hit, n, p }, a) {
     const all = set.length > 1, it = all ? "這幾張" : "它";
     if (R.known && set.some((x) => !R.known.has(x))) return { p: 0, word: "補不到", line: all ? "裡面有補牌模型沒學過的牌，補不出來。" : "補牌模型沒學過這張牌，不會補出來。想要就自己放進合成池。" };
+    const no = shut(set, hit);
+    if (no) return { p: 0, word: "不會補", line: no };
     if (!hit && !a?.hit) return { p: 0, word: "這次很難", line: a ? `試了 ${n} 次都沒補到；連按 ${a.depth} 次也多半補不到。想要就自己放進合成池。` : `試了 ${n} 次都沒補到。` };
     if (!a) return { p, num: numOf(p), line: all ? `第一次按，有 ${pct(p)} 會同時補到這幾張。` : `第一次按，有 ${pct(p)} 會補到它。`, usual: ctl ? "正在算連著按的平均，好了會換。" : "連著按的平均還沒算完。" };
     if (a.p >= 0.985) return { p: a.p, word: "幾乎每次", line: `按 AI補牌，幾乎每次都有${it}。` };
@@ -425,15 +460,15 @@ export function mountAi(ctx, root) {
   }
 
   function drawWhy() {
-    const set = setOf(), now = tally(R.base, set), more = h("p", { class: "why-more" }, "想讓它別一直出現？", h("button", { class: "link-btn", type: "button", onclick: () => ctx.go("series", { focus: true }) }, "看「避開重複」開和關差在哪"));
+    const set = setOf(), now = tally(R.base, set), no = R.known && set.some((x) => !R.known.has(x)) ? "模型沒學過它，跟手牌沒有關係。" : shut(set, now.hit) && "是設定擋掉的，跟手牌沒有關係。", more = h("p", { class: "why-more" }, "想讓它別一直出現？", h("button", { class: "link-btn", type: "button", onclick: () => ctx.go("series", { focus: true }) }, "看「避開重複」開和關差在哪"));
     const got = [...R.without].filter(([, x]) => x.length >= 20).map(([x, hands]) => { const y = tally(hands, set); return { x, ...y, gap: now.p - y.p, real: differs(now.hit, now.n, y.hit, y.n) }; }).sort((a, b) => b.gap - a.gap);
     const few = R.hand.length > DROP_MAX ? h("p", { class: "quiet" }, `手牌太多，只比前 ${DROP_MAX} 張。`) : "";
-    if (!got.length) return void why.replaceChildren(h("h3", {}, "是哪張牌帶來的"), h("p", {}, R.hand.length < 2 ? "手牌只有一張，沒有可以比的。" : halted || fail ? "還沒比完，按「接著算」就會繼續。" : "等一下會一張一張拿掉手牌再補，看少掉多少。"));
+    if (!got.length) return void why.replaceChildren(h("h3", {}, "是哪張牌帶來的"), h("p", {}, no || (R.hand.length < 2 ? "手牌只有一張，沒有可以比的。" : halted || fail ? "還沒比完，按「接著算」就會繼續。" : "等一下會一張一張拿掉手牌再補，看少掉多少。")));
     // 100% 掉到 96% 量得出來，但不能叫「它帶來的」：要少 10 個百分點，或少掉一半。掉得跟最多的那張差不多的也算。
     const matters = (gap) => gap >= 0.1 || (gap > 0 && gap >= now.p / 2);
     const main = got.filter((x) => x.real && matters(x.gap) && !differs(x.hit, x.n, got[0].hit, got[0].n)), up = got.filter((x) => x.real && x.gap < 0).at(-1);
     const names = (l) => l.map((x) => `「${zh(x.x)}」`).join("、");
-    const text = main.length > 1 ? [h("b", {}, main.length === 2 ? "兩張一起才會帶出它：" : "這幾張一起才會帶出它："), `${names(main)}，少一張就掉很多。`]
+    const text = no ? [no] : main.length > 1 ? [h("b", {}, main.length === 2 ? "兩張一起才會帶出它：" : "這幾張一起才會帶出它："), `${names(main)}，少一張就掉很多。`]
       : main.length ? [h("b", {}, `主要是${names(main)}。`), `拿掉它，第一次按會補到的機會從 ${pct(now.p)} 掉到 ${pct(main[0].p)}。`]
       : up ? [`拿掉「${zh(up.x)}」，第一次按反而比較容易補到，從 ${pct(now.p)} 變成 ${pct(up.p)}。`]
       : !now.hit && often(set)?.hit ? ["第一次按都沒補到它，拿掉哪一張都比不出來。"]
@@ -444,7 +479,7 @@ export function mountAi(ctx, root) {
     const sig = why.dataset.sig, key = JSON.stringify([focus, want, got.map((x) => [x.x, x.hit, x.n]), now, text]);
     if (sig === key) return;
     why.dataset.sig = key;
-    why.replaceChildren(h("h3", {}, "是哪張牌帶來的"), h("p", {}, text), bars, few, more);
+    why.replaceChildren(h("h3", {}, "是哪張牌帶來的"), h("p", {}, text), bars, few, no ? "" : more);
     if (sig && JSON.parse(sig)[0] !== focus) act("rise", why.querySelectorAll(".why-row"), { y: 8, step: 14 });
   }
 
@@ -552,7 +587,7 @@ export function mountAi(ctx, root) {
       if (!R?.base.length || R.key !== keyNow()) return "";
       count();
       const p = rate(tag);
-      return p ? (avg ? (p >= 0.985 ? "幾乎每次都會補到" : `連著按，每次約 ${pct(p)}`) : `第一次按約 ${pct(p)}`) : `試 ${avg?.n || R.base.length} 次，一次都沒補到`;
+      return p ? (avg ? (p >= 0.985 ? "幾乎每次都會補到" : `連著按，每次約 ${pct(p)}`) : `第一次按約 ${pct(p)}`) : shut([tag], 0) ? "照現在的設定不會補" : `試 ${avg?.n || R.base.length} 次，一次都沒補到`;
     },
     actions: () => (ctl ? [stopBtn(plan ? `${plan.got}／${plan.all} 次` : "", plan ? plan.got / plan.all : 0, stop)] : [btn("btn-primary", "再補 200 次", () => run(moreRuns), { title: "補越多次越準", disabled: !R || !!N })]),
   };

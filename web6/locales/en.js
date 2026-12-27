@@ -3539,6 +3539,25 @@ AI 多常補|How often AI adds it
 補不到|Never added
 裡面有補牌模型沒學過的牌，補不出來。|One of these is unknown to the fill model, so they can never all be added.
 補牌模型沒學過這張牌，不會補出來。想要就自己放進合成池。|The fill model never learned this card. To use it, add it to the pool yourself.
+不會補|Never added
+AI補牌不補角色和畫質詞。想要就自己放進合成池。|Smart Fill never adds characters or quality words. To use this card, add it to the pool yourself.
+這張超過你選的分級，所以不會補。|This card is above the rating you picked, so it is never added.
+照你選的尺度，這張不會補。|Your content level settings rule this card out, so it is never added.
+照你在墨池的設定，這張不會補。|Your Mochi settings rule this card out, so it is never added.
+這張在你的廢字簍裡，所以不會補。|You blocked this card, so it is never added.
+這張在你的AI補牌跳過清單裡，所以不會補。|This card is on your Smart Fill skip list, so it is never added.
+你沒選男生，這張要有男生，所以不會補。|This card needs a boy and you haven't picked one, so it is never added.
+你沒選女生，這張要有女生，所以不會補。|This card needs a girl and you haven't picked one, so it is never added.
+你選了要有人物，這張是沒有人的畫面，所以不會補。|You picked a character, and this card is for images without people, so it is never added.
+你開了抽角色，長相留給角色決定，所以不會補。|Draw characters is on, so looks are left to the character and this card is never added.
+你勾了{0}群組，這張不在裡面，所以不會補。|Your {0} group is on and this card isn't in it, so it is never added.
+你勾了{0}群組，這張在裡面：抽牌時會從群組抽，AI 不會補。|This card is in your {0} group: it comes from the group when you draw, not from Smart Fill.
+你選了只補{0}，所以這張不會補。|You chose to fill {0} only, so this card is never added.
+這張是別的時代的牌，跟現在的時代不合，所以不會補。|This card belongs to another era, so it is never added.
+「{0}」照現在的設定不會補，所以不會一起出現。|Your settings rule out “{0}”, so these never appear together.
+模型沒學過它，跟手牌沒有關係。|The model never learned it. Your hand makes no difference.
+是設定擋掉的，跟手牌沒有關係。|Your settings rule it out. Your hand makes no difference.
+照現在的設定不會補|Ruled out by your settings
 這次很難|Unlikely
 試了 {0} 次都沒補到；連按 {1} 次也多半補不到。想要就自己放進合成池。|Not once in {0} test fills, and usually not within {1} presses either. To use it, add it to the pool yourself.
 試了 {0} 次都沒補到。|Not once in {0} test fills.

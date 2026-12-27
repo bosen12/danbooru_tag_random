@@ -3862,16 +3862,25 @@ function replayHandoff() {
   const aiFirst = ui.autoAiFillOrder !== "engine";
   const grouped = cachedGroups() ? withGroupPools(settings, cachedGroups(), seed, { usable: (t) => !groupCardBlocked(t, settings) }) : settings;
   const kept = new Set(tags);
-  const skip = new Set([...bans, ...HARD_BANNED, ...readAiSkip(), ...castExclude(lex, settings, tags)]);
+  // 不補的牌，和為什麼（一張一個字母，解析頁照它說原因；對照在 replay-ai.js 的 WHY）。好幾個原因時說第一個。
+  const why = new Map();
+  const off = (list, mark) => { for (const t of list) if (!why.has(t)) why.set(t, mark(t)); };
+  off([...bans, ...HARD_BANNED], () => "b");
+  off(readAiSkip(), () => "s");
+  off(castExclude(lex, settings, tags), (t) => {
+    const who = castOf(lex, [t]);
+    return !who ? "n" : who.boy && !settings.boy ? "m" : "f";
+  });
   // AI 先才有的兩條：抽角色時長相留給角色；勾了群組的那幾段留給引擎抽。
   if (aiFirst) {
-    for (const it of lex.data.tags) {
-      if ((settings.drawCharacter && bringsCharacterLook(lex, it)) || (grouped.groupPools?.[it.section]?.length && grouped.counts?.[it.section] > 0)) skip.add(it.tag);
-    }
+    if (settings.drawCharacter) off(lex.data.tags.filter((it) => bringsCharacterLook(lex, it)).map((it) => it.tag), () => "l");
+    const picked = new Set(Object.values(grouped.groupPoolsAll || {}).flat());
+    off(lex.data.tags.filter((it) => grouped.groupPools?.[it.section]?.length && grouped.counts?.[it.section] > 0).map((it) => it.tag), (t) => (picked.has(t) ? "G" : "g"));
   }
   // 分級擋的那些解析頁自己會加，不用帶。
   const wall = settings.ratingFree ? "explicit" : ratingOf(settings);
   const open = (t) => !kept.has(t) && !ratingBlocked(lex.byTag.get(t), wall);
+  const skip = [...why.keys()].filter((t) => !lex.byTag.has(t) || open(t));
   return {
     tags,
     words: aiContextTags(),
@@ -3880,7 +3889,8 @@ function replayHandoff() {
     picked: ratingOf({ ...settings, ratingFree: false }),
     heat: heat.heat,
     mode: pref.mode,
-    skip: [...skip].filter((t) => !lex.byTag.has(t) || open(t)),
+    skip,
+    skipWhy: skip.map((t) => why.get(t)).join(""),
     heatSkip: heat.exclude.filter(open),
     count,
     order: aiFirst ? "ai" : "engine",

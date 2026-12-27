@@ -89,7 +89,7 @@ const PATHS = {
     if (mode.odds === "busy" && oddsAsked.length === 1) return res.writeHead(429, { "Content-Type": "application/json" }).end("{}");
     if (mode.odds === "input") return res.writeHead(200).end('{"error":"no_model_input"}\n');
     res.writeHead(200, { "Content-Type": "application/x-ndjson" });
-    res.write(JSON.stringify({ known: ["1girl", "rain", "red eyes", "dress", "smile", "long hair", "hat", "black hair", ...(mode.front ? [mode.front] : []), ...(mode.extra || [])] }) + "\n");
+    res.write(JSON.stringify({ known: ["1girl", "rain", "red eyes", "dress", "smile", "long hair", "hat", "black hair", ...(mode.front ? [mode.front] : []), ...(mode.known || []), ...(mode.extra || [])] }) + "\n");
     // hang：前 100 次給完就停住不動
     let left = mode.odds === "hang" ? 100 : Infinity;
     body.runs.forEach((job, n) => {
@@ -185,7 +185,7 @@ const tab = (page, k) => page.locator(`#tab-${k}`).click();
 const main = (page) => page.locator("#go-actions .btn-primary");
 /** 抽牌列上沒有「停止」：這個看法的事做完了。 */
 const calm = (page, sel) => page.waitForFunction((x) => document.querySelector(x) && !document.querySelector("#go-actions .stop-btn"), sel, { timeout: 20000 });
-const aiDone = async (page) => { await calm(page, ".ai-row"); await page.waitForFunction(() => document.querySelectorAll(".why-row").length || /一張/.test(document.querySelector(".why p")?.textContent) || document.documentElement.lang === "en"); };
+const aiDone = async (page) => { await calm(page, ".ai-row"); await page.waitForFunction(() => document.querySelectorAll(".why-row").length || /一張|沒有關係/.test(document.querySelector(".why p")?.textContent) || document.documentElement.lang === "en"); };
 const handDone = (page) => calm(page, ".leaf-open button");
 const drawn = (page, n) => page.waitForFunction((want) => document.querySelectorAll(".rail button").length === want && !document.querySelector("#go-actions .stop-btn"), n, { timeout: 20000 });
 const sideways = (page) => page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
@@ -1150,6 +1150,32 @@ try {
       await handDone(page);
       assert.equal(handAsked.at(-1).fill, undefined);
     });
+
+  await check("ai: a card the settings rule out names the setting instead of calling it unlikely", async () => {
+    const known = ["school uniform", "sundress", "1boy", "umbrella", "hat", "bikini", "scenery", "blue eyes", "smile"];
+    const says = async (from, tags, lang) => {
+      mode = { known };
+      const page = await open("/replay.html?from=pool&view=ai", { ...bring({ ...FROM, order: "ai", rating: "general", picked: "general", heat: "tease", ...from }), lang });
+      await calm(page, ".ai-row");
+      const out = [];
+      for (const x of tags) await want(page, x), out.push(await big(page), await line(page), await txt(page, ".why"));
+      if (lang === "en") assert.deepEqual(await chinese(page), []);
+      await page.context().close();
+      return out;
+    };
+    const skip = ["school uniform", "sundress", "1boy", "umbrella", "scenery", "blue eyes"], fill = { ...FROM.fill, section: "all", era: "modern" };
+    const got = await says({ skip, skipWhy: "gGmbnl", heatSkip: ["smile"], fill }, [...skip, "smile"], "zh-Hant");
+    assert.ok(got.filter((_, i) => i % 3 === 0).every((x) => x === "不會補"), got.join("｜"));
+    assert.ok(got.filter((_, i) => i % 3 === 2).every((x) => /是設定擋掉的/.test(x)), got.join("｜"));
+    const why = got.filter((_, i) => i % 3 === 1);
+    [/你勾了服裝群組，這張不在裡面，所以不會補/, /你勾了服裝群組，這張在裡面/, /你沒選男生/, /廢字簍/, /沒有人的畫面/, /抽角色/, /尺度/].forEach((re, i) => assert.match(why[i], re));
+    // 舊的分頁帶來的沒寫原因：用一般說法。只補一種花色也是設定。
+    assert.match((await says({ skip, fill }, ["school uniform"], "zh-Hant"))[1], /照你在墨池的設定，這張不會補/);
+    assert.match((await says({ skip: [], fill: { ...fill, section: "clothing" } }, ["smile"], "zh-Hant"))[1], /你選了只補服裝/);
+    // 沒有設定擋著的：照舊說很難。
+    assert.equal((await says({ skip: [], heatSkip: [], fill }, ["smile"], "zh-Hant"))[0], "這次很難");
+    assert.match((await says({ skip, skipWhy: "gGmbnl", fill }, skip, "en"))[1], /Your Clothing group is on/);
+  });
 
   const MEMORY = { avoid: ["dress", "smile"], scenes: [["dress", "smile"]], hands: [["dress", "smile"], ["long hair"]] };
   for (const [w, h, mobile, lang] of [[1280, 800, false, "zh-Hant"], [390, 844, true, "en"]])
