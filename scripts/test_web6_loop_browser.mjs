@@ -255,6 +255,9 @@ try {
     });
     ok("3. 成品牆上沒有毛玻璃（12 張成品、滑鼠不在牆上：0 個）", blur.n === 0, JSON.stringify(blur));
     // 滑鼠移上一張：按鈕列浮出來，也沒有毛玻璃（有的話淡入時按鈕先黑後灰、閃一下）。
+    // 先捲到看得到：頁面停在哪裡每次不一定，那張在畫面外時滑鼠移過去什麼都不會發生。
+    await p.locator("#wall > .shot").first().evaluate((n) => n.scrollIntoView({ block: "center", behavior: "instant" }));
+    await sleep(300);
     const box = await p.locator("#wall > .shot").first().boundingBox();
     await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await sleep(500);
