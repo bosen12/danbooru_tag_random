@@ -315,6 +315,12 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == how common in images (web6) ==
+call %PY% scripts\test_tag_stats.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == image parse (web6) ==
 call %PY% scripts\test_image_parse.py
 if errorlevel 1 (
