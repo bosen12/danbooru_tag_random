@@ -1333,6 +1333,21 @@ ComfyUI 重開中，大約半分鐘|ComfyUI is restarting. This takes about half
 下載失敗，詳情在 data/setup.log|Download failed. Details are in data/setup.log
 安裝失敗，詳情在 data/setup.log|Installation failed. Details are in data/setup.log
 烘焙失敗，詳情在 data/setup.log|Baking failed. Details are in data/setup.log
+再試一次…|Trying again…
+這一項現在不用再試|This item doesn’t need a retry now
+先看網路和磁碟空間，再按「再試一次」，已經下載好的不會重抓。先關掉也可以，下次啟動墨池會再試。|Check your connection and disk space, then press Try again. Finished downloads are kept. You can also close this; Mochi tries again on the next launch.
+先關掉也可以，下次啟動墨池會再檢查。|You can close this. Mochi checks again on the next launch.
+還沒下載到的牌先沒有插畫；抽牌、生圖照常|Cards not downloaded yet have no art. Drawing cards and generating images still work
+還沒烘到的牌先沒有插畫；抽牌、生圖照常|Cards not baked yet have no art. Drawing cards and generating images still work
+沒有開 ComfyUI 的話先不能生圖；抽牌照常|Without ComfyUI running, you cannot generate images yet. Drawing cards still works
+內建引擎先不能生圖；抽牌照常|The built-in engine cannot generate images yet. Drawing cards still works
+LoRA 先沒有介紹和預覽圖，照樣能用|LoRAs have no descriptions or previews yet, but still work
+LoRA 的詳情連結先不會直接開到那一個，其他照常|LoRA Details links do not open that LoRA directly yet. Everything else works
+深度 Hires 先不能用，其他功能照常|Detailed Hires is unavailable for now. Everything else works
+姿勢參考先不能用，其他功能照常|Pose reference is unavailable for now. Everything else works
+修臉可能先不能用，其他功能照常|Face fix may be unavailable for now. Everything else works
+圖片解析可能先不能用，其他功能照常|Image parsing may be unavailable for now. Everything else works
+卡面下載好了；還缺的下次啟動再烘|Card art downloaded. Anything still missing is baked on the next launch
 檢查檔案…|Checking the file…
 連線中斷，接著下載…|Connection dropped. Resuming…
 從 GitHub 下載全年齡卡面：先抓縮圖（約 96 MB），再抓大圖（約 313 MB）|Downloading the all-ages card art from GitHub: thumbnails first (about 96 MB), then full size (about 313 MB)
@@ -4546,6 +4561,8 @@ LoRA：沒設定 paths.loraRoot，改問 ComfyUI 也失敗了：{0}|LoRA: no LoR
 第一次使用：等 ComfyUI 開起來（還有 {0} 項）|First-time setup: waiting for ComfyUI ({0!} left)
 第一次使用：{0}（還有 {1} 項）|First-time setup: {0} ({1!} left)
 重開失敗（{0}）：請自己重開 ComfyUI|Restart failed ({0!}). Restart ComfyUI yourself.
+有 {0} 項沒準備好|{0} items did not finish
+沒準備好：{0}|Did not finish: {0}
 {0}（下次啟動接著抓）|{0} (resumes next launch)
 {0}：清掉篩選|{0}: clear filter
 偵測到缺 {0} 張全年齡卡面、{1} 張是舊版（例：{2}）：從 GitHub 下載全年齡卡面：先抓縮圖（約 96 MB），再抓大圖（約 313 MB）|Found {0} all-ages cards missing and {1} outdated (e.g. {2}): downloading the all-ages card art from GitHub, thumbnails first (about 96 MB), then full size (about 313 MB)

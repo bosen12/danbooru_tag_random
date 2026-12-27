@@ -10146,6 +10146,7 @@ html[data-warm-stage] :is(.ping-pct, .warm-pct) {
   border-radius: 50%;
 }
 .setup-panel[data-phase="ready"] .setup-drop { color: var(--color-good); }
+.setup-panel[data-phase="failed"] .setup-drop { color: var(--color-accent-text); }
 .setup-panel[data-phase="waiting"] .setup-drop { color: var(--color-ink-2); }
 .setup-panel[data-scanning="1"] .setup-head::after {
   content: "";
