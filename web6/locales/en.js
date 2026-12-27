@@ -3539,10 +3539,13 @@ AI 多常補|How often AI adds it
 按 AI補牌，最常補到誰。|What Smart Fill adds most often.
 停了，已補的 {0} 次留著。|Stopped. The {0} fills so far are kept.
 上一份還在收尾，等它結束就接著抽…|The last job is finishing. This starts right after…
-正在補，{0}／{1} 次，數字會越來越準|Filling: {0} of {1}. The numbers get steadier as it goes
-正在看一直按下去會怎樣，{0}／{1} 次|Checking repeated fills: {0} of {1}
+先看第一次按的，已補 {0}／{1} 次，越來越準|First press only for now: {0} of {1}
+正在補，{0}／{1} 次|Filling: {0} of {1}
+先看第一次按的；正在算連著按的平均，{0}／{1} 次|First press only for now; averaging: {0} of {1}
+正在連著按，{0}／{1} 次，好了會更準|Pressing more: {0} of {1}
 正在比是哪張牌帶來的，{0}／{1} 次|Finding which card causes it: {0} of {1}
-% 是按一次會補到它的機會；試了 {0} 次|% = chance that one fill adds it, from {0} test fills
+% 是連著按時，平均每次會補到它的機會；試了 {0} 次|% = average chance per press, from {0} tries
+% 是第一次按會補到它的機會；試了 {0} 次|% = chance on the first press, from {0} tries
 % 是按一次會補到它的機會|% = chance that one fill adds it
 合成池或規則換過了。|The pool or rules changed. 
 正在重新補，好了會自己換；下面還是|Filling again; this will update by itself. Below is still the result for 
@@ -3558,24 +3561,46 @@ AI 多常補|How often AI adds it
 補不到|Never added
 裡面有補牌模型沒學過的牌，補不出來。|One of these is unknown to the fill model, so they can never all be added.
 補牌模型沒學過這張牌，不會補出來。想要就自己放進合成池。|The fill model never learned this card. To use it, add it to the pool yourself.
+不會補|Never added
+AI補牌不補角色和畫質詞。想要就自己放進合成池。|Smart Fill never adds characters or quality words. To use this card, add it to the pool yourself.
+這張超過你選的分級，所以不會補。|This card is above the rating you picked, so it is never added.
+照你選的尺度，這張不會補。|Your content level settings rule this card out, so it is never added.
+照你在墨池的設定，這張不會補。|Your Mochi settings rule this card out, so it is never added.
+這張在你的廢字簍裡，所以不會補。|You blocked this card, so it is never added.
+這張在你的AI補牌跳過清單裡，所以不會補。|This card is on your Smart Fill skip list, so it is never added.
+你沒選男生，這張要有男生，所以不會補。|This card needs a boy and you haven't picked one, so it is never added.
+你沒選女生，這張要有女生，所以不會補。|This card needs a girl and you haven't picked one, so it is never added.
+你選了要有人物，這張是沒有人的畫面，所以不會補。|You picked a character, and this card is for images without people, so it is never added.
+你開了抽角色，長相留給角色決定，所以不會補。|Draw characters is on, so looks are left to the character and this card is never added.
+你勾了{0}群組，這張不在裡面，所以不會補。|Your {0} group is on and this card isn't in it, so it is never added.
+你勾了{0}群組，這張在裡面：抽牌時會從群組抽，AI 不會補。|This card is in your {0} group: it comes from the group when you draw, not from Smart Fill.
+你選了只補{0}，所以這張不會補。|You chose to fill {0} only, so this card is never added.
+這張是別的時代的牌，跟現在的時代不合，所以不會補。|This card belongs to another era, so it is never added.
+「{0}」照現在的設定不會補，所以不會一起出現。|Your settings rule out “{0}”, so these never appear together.
+模型沒學過它，跟手牌沒有關係。|The model never learned it. Your hand makes no difference.
+是設定擋掉的，跟手牌沒有關係。|Your settings rule it out. Your hand makes no difference.
+照現在的設定不會補|Ruled out by your settings
 這次很難|Unlikely
-試了 {0} 次都沒補到；一直按下去，通常第 {1} 次會出現。|Not once in {0} test fills. If you keep pressing, it usually appears by press {1}.
 試了 {0} 次都沒補到；連按 {1} 次也多半補不到。想要就自己放進合成池。|Not once in {0} test fills, and usually not within {1} presses either. To use it, add it to the pool yourself.
 試了 {0} 次都沒補到。|Not once in {0} test fills.
 幾乎每次|Almost always
 按 AI補牌，幾乎每次都有它。|Almost every Smart Fill adds it.
 按 AI補牌，幾乎每次都有這幾張。|Almost every Smart Fill adds all of these.
-按一次 AI補牌，有 {0} 會同時補到這幾張。|One Smart Fill has a {0} chance of adding all of these together.
-按一次 AI補牌，有 {0} 會補到它。|One Smart Fill has a {0} chance of adding it.
-連按 {0} 次，多半還是補不到。|Usually still missing after {0} presses.
+第一次按，有 {0} 會同時補到這幾張。|The first press has a {0} chance of adding all of these.
+第一次按，有 {0} 會補到它。|The first press has a {0} chance of adding it.
+正在算連著按的平均，好了會換。|Working out the average over many presses. This will update.
+連著按的平均還沒算完。|The average over many presses isn't finished.
+連按 {0} 次，大約有 {1} 次會補到它。|Press {0} times and it appears in about {1}.
+連按 {0} 次，大約有 {1} 次會同時補到這幾張。|Press {0} times and all of these appear together in about {1}.
+連按 {0} 次，多半補不到它。|Press {0} times and it usually never appears.
+連按 {0} 次，多半補不到這幾張。|Press {0} times and these usually never appear together.
+第一次幾乎都有，之後每次約 {0}。|Almost certain on the first press, then about {0} each time.
+第一次幾乎都有，之後幾乎沒有。|Almost certain on the first press, then almost never.
+第一次有 {0}，之後每次約 {1}。|{0} on the first press, then about {1} each time.
+第一次有 {0}，之後幾乎沒有。|{0} on the first press, then almost never.
 通常第 1 次就會補到。|It usually appears on the first press.
 通常第 {0} 次會補到。|It usually appears by press {0}.
-第一次沒補到的話，後面幾次更難：同類的牌剛出過。|If the first press misses, the next few are less likely: similar cards just came up.
-最近剛出過，所以下一次很難；連按 {0} 次，多半還是補不到。|It came up recently, so the next press is unlikely, and usually so are {0} presses.
-最近剛出過，所以下一次很難；通常第 1 次就會補到。|It came up recently, but it usually appears on the first press.
 最近剛出過，所以下一次很難；通常第 {0} 次會補到。|It came up recently, so the next press is unlikely. It usually appears by press {0}.
-第一次不容易；連按 {0} 次，多半還是補不到。|The first press is unlikely, and usually so are {0} presses.
-第一次不容易；通常第 1 次就會補到。|It usually appears on the first press.
 第一次不容易；通常第 {0} 次會補到。|The first press is unlikely. It usually appears by press {0}.
 AI 補到 {0}，圖裡 {1}。|AI adds it {0} of the time; {1} of art has it.
 AI 特別愛補這張，不是大家都這樣畫。|A favorite of the AI, more than of artists.
@@ -3605,8 +3630,10 @@ AI 比大家更常用它。|AI uses it more than artists do.
 這幾張一起才會帶出它：|These bring it out together: 
 {0}，少一張就掉很多。|{0}. Take one away and the chance drops sharply.
 主要是{0}。|Mostly {0}. 
-拿掉它，會補到的機會從 {0} 掉到 {1}。|Without it, the chance falls from {0} to {1}.
-拿掉「{0}」反而比較容易補到，從 {1} 變成 {2}。|Taking out “{0}” makes it more likely: from {1} to {2}.
+拿掉它，第一次按會補到的機會從 {0} 掉到 {1}。|Without it, the first-press chance falls from {0} to {1}.
+拿掉「{0}」，第一次按反而比較容易補到，從 {1} 變成 {2}。|Taking out “{0}” makes it more likely on the first press: from {1} to {2}.
+第一次按都沒補到它，拿掉哪一張都比不出來。|It never came on the first press, so there is nothing to compare.
+第一次按|First press
 這手牌很難補到它，拿掉哪一張都一樣。|This hand rarely gets it, whichever card you take out.
 才補到 {0} 次，看不出是哪張牌帶來的。|Added only {0} times, too few to tell which card causes it.
 拿掉哪一張都差不多，不是靠某一張帶來的。|Taking out any card changes little. No single card causes it.
@@ -3635,16 +3662,16 @@ AI 比大家更常用它。|AI uses it more than artists do.
 你在墨池選引擎先抽：底牌每次重抽。這裡用池中的牌起手，當參考。|Mochi is set to Engine first, which redraws the base each time. This starts from your pool, so treat it as a guide.
 「避開重複」現在是開的，這裡照開的算。|“Avoid repeats” is on, so this is counted with it on.
 「避開重複」現在是關的，這裡照關的算。|“Avoid repeats” is off, so this is counted with it off.
-試補的 {0} 次|{0} test fills
+第一次按，試了 {0} 次|First press, tried {0} times
 補到 {0} 次。|Added {0} times. 
 次數有限，真正大概在 {0}～{1}|Limited sample: the true chance is roughly {0} to {1}
 一次都沒有，機會應該低於 {0}|Not once: the chance is probably below {0}
 一格是一次，亮的那幾格有補到。|One square per fill. Lit squares added it.
 一格是一次，亮的那幾格有補到。這裡畫最近 200 次。|One square per fill. Lit squares added it. Showing the latest 200.
 這裡畫最近 200 次。|Showing the latest 200.
-用跟墨池一樣的 AI補牌，把這手牌補 {0} 次，數它出現幾次。一次補 {1} 張。|This hand is filled {0} times with the same Smart Fill as Mochi, and appearances are counted. Each fill adds {1} cards.
+用跟墨池一樣的 AI補牌，把這手牌補 {0} 次，數第一次按會補到幾次。一次補 {1} 張。|This hand is filled {0} times with the same Smart Fill as Mochi, counting how often the first press adds each card. Each fill adds {1} cards.
 「是哪張牌帶來的」：一次拿掉一張再補 {0} 次，看少掉多少。|“Which card causes it”: take out one card at a time, fill {0} more times and see how much the chance drops.
-「接下來 {0} 次」：從現在連按 {1} 次，每一次都記得前面補過什麼；這樣重來 {2} 遍，遍數越多越準。|“Next {0}”: press {1} times in a row, each remembering what came before. Repeated {2} times; more runs are more accurate.
+「接下來 {0} 次」：從現在連按 {1} 次，每一次都記得前面補過什麼；這樣重來 {2} 遍，遍數越多越準。大的 % 就是這些的平均。|“Next {0}”: press {1} times in a row, each remembering what came before. Repeated {2} times; more runs are more accurate. The big % is the average of these.
 「圖裡」是另一回事：同時有合成池這些牌的圖，有多少張也有它。|“In art” is separate: of the images with every pool card, how many also have it.
 避開重複，開和關差在哪|Avoid repeats: on vs off
 開著和關著都連抽過才比得出來。|Both sides need repeated fills before they can be compared.
@@ -3659,7 +3686,9 @@ AI 比大家更常用它。|AI uses it more than artists do.
 最像的兩次是第 {0} 和第 {1} 次，{2} 張一樣：{3}|Closest pair: fills {0} and {1}, sharing {2} cards: {3}
 再抽一批來比|Run more and compare
 幾乎每次都會補到|Added almost every time
-試 {0} 次，補到 {1} 次|Added {1} times in {0} test fills
+連著按，每次約 {0}|About {0} each press
+第一次按約 {0}|About {0} on the first press
+試 {0} 次，一次都沒補到|Not once in {0} tries
 再補 200 次|Run 200 more
 補越多次越準|More fills, more accurate
 下載|Download
