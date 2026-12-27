@@ -20,11 +20,11 @@ test('wall empty lifecycle updates its own heading state', () => {
     assert.equal(nodes['wall-empty'].hidden, hasShots);
     assert.equal(nodes['wall-head'].dataset.hasShots, String(hasShots));
   }
-  assert.equal((app.match(/syncWallEmpty\(/g) || []).length, 7, 'draw/render/remove/restore/cancel and other tabs removing shots all synchronize wall state');
+  assert.equal((app.match(/syncWallEmpty\(/g) || []).length, 8, 'draw/render/remove/restore/cancel and other tabs removing shots all synchronize wall state');
 });
 test('float lifecycle keeps its existing show and inert states on cached button renders', () => {
   const attrs = node => ({ on: new Set(), toggleAttribute(name, force) { force ? this.on.add(name) : this.on.delete(name); return !!force; }, ...node });
-  const float = attrs({ dataset: {key: 'false|0|false|1|1|false|'}, childElementCount: 1, inert: true, hidden: false });
+  const float = attrs({ dataset: {key: 'false|0|false|1|1|false|false|'}, childElementCount: 1, inert: true, hidden: false });
   const html = attrs({});
   let locked = false;
   const ctx = { $: () => float, document: { body: {dataset: {}}, documentElement: html }, settings: {n: 1}, generator: {busy: false, pending: 0}, looping: false, comfyHeld: false, drawingRounds: 0, goBarVisible: false, shots: [], pool: new Set(['x']), pickerMQ: {matches: false}, busyNow: () => false, infinite: false, hiresStatusKey: () => '', scrollLocked: () => locked };

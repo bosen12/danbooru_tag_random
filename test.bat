@@ -745,6 +745,119 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo == tag rules ==
+call node scripts\test_characters.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_clothing_dependencies.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_kink_tags.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_selected_slots.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call %PY% scripts\test_rename_custom_tag.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == round 6 tags ==
+call node scripts\test_round6_tags.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == mutex index and prefilter ==
+call node scripts\test_m_mutex_index.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_m_prefilter_draft.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_m_prefilter_wired.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_draw_stage_hooks.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == web6 hand dock, page entrance ==
+call node scripts\test_hand_dock_browser.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_hand_morph_cleanup.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_page_entrance.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_page_entrance_browser.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == web6 card images, fonts ==
+call node scripts\test_web6_card_images.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call node scripts\test_web6_fonts.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call %PY% scripts\test_web6_font_coverage.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == web6 small fixes ==
+call node scripts\test_web6_small_fixes_browser.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == image revalidation, Hires cleanup ==
+call %PY% scripts\test_image_revalidation.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+call %PY% scripts\test_hires_prune.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
+echo == every test has a runner ==
+call node scripts\test_inventory.mjs
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 echo == server live (fake comfy) ==
 %PY% scripts\test_server_live.py
 if errorlevel 1 (

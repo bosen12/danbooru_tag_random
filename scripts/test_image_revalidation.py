@@ -17,6 +17,10 @@ import server
 class Upstream(BaseHTTPRequestHandler):
     def do_GET(self):
         state = self.server.state
+        if not self.path.startswith("/view"):  # 墨池先問 /system_stats 看 ComfyUI 開著沒：不算在圖的請求裡
+            self.send_response(200)
+            self.end_headers()
+            return
         state["requests"].append(self.headers.get("If-None-Match"))
         if state["status"] != 200:
             self.send_response(state["status"])

@@ -20,6 +20,7 @@ function ok(name, cond, detail) {
 }
 
 const GOLD = {
+  // 2026-12-28：閉眼不帶瞳色、壁燈和螢幕光不到戶外、燈泡串不配白天。扣掉這 5 張燈，800 手的差別全是拿掉瞳色；seed 1 是戶外黎明，候選池少了那幾張燈。
   // 2026-12-25 第二次：igote（弓道護臂）、iei（遺照）以前分錯在表情，移到服裝・日式和環境・物品，候選池位移，五張全換。把這兩張放回原處時五張跟舊金標逐字相同；仍是 1girl solo，沒有男生。
   // 2026-12-22：2026-12-20 AI補牌 v4.5（a9d64ac）和 v6.5 修了 10 張牌的時代（mandarin collar、side slit、nun、habit、piano…），候選池位移，五張全換。把那 10 張改回舊值時五張跟舊金標逐字相同；仍是 1girl solo，沒有男生、沒有互相矛盾的牌。
   // 2026-12-02 引擎優化：補牌改成抽到才問 allow（以前先把整段幾千張篩過一遍），分布不變但洗牌的池子變大，五張全換、亂數次數變多（洗大池子）。仍是 1girl solo，沒有男生或陰莖。
@@ -85,9 +86,9 @@ const GOLD = {
   // 2026-11-29 第四次：同一張牌帶出來的附帶不再互相擠掉（高跟靴的靴子和高跟鞋），中段附帶審查（多名女性不再寫死 2girls 等 9 條、10 個場地照比例擲室內外）；仍是 1girl solo，沒有男生或陰莖
   // 2026-11-29 第五次：「穿著那件衣物的動作」帶那件衣物（掀裙子 → 裙子等 63 條），這些動作牌的年代跟著衣物收窄，候選池位移：seed 1、2026 換了衣物和動作，亂數次數不變；仍是 1girl solo，沒有男生或陰莖
   1: {
-    rng: 4200,
+    rng: 4203,
     // 2026-11-29：收尾也保留同一根牌的附帶，高跟涼鞋同時寫高跟鞋、涼鞋。
-    pos: "1girl, solo, very short hair, yellow eyes, green hair, fiery hair, large breasts, cleft chin, green eyeshadow, eyeshadow, barcode tattoo, tattoo, purple bikini, bikini, unworn thighhighs, thighhighs, camouflage, clothes around waist, masturbation, pigeon-toed, pov, looking at viewer, clueless, holding pole, treehouse, outdoors, on ground, dawn, sunlight, alcohol carton, drink carton, pole, nsfw, explicit, masterpiece, best quality, amazing quality",
+    pos: "1girl, solo, very short hair, yellow eyes, green hair, fiery hair, large breasts, cleft chin, green eyeshadow, eyeshadow, barcode tattoo, tattoo, purple bikini, bikini, unworn thighhighs, thighhighs, camouflage, clothes around waist, masturbation, pigeon-toed, pov, looking at viewer, clueless, tentacle sex, tentacles, treehouse, outdoors, on ground, dawn, sunlight, peony (flower), nsfw, explicit, masterpiece, best quality, amazing quality",
   },
   // 2026-09-29：路人進了環境池，同一顆亂數落到別的環境字，後面的姿勢跟著換。
   // seed 42 少了束縛和手銬（手銬是束縛之後才拉的），多了咬唇。seed 100 花瓣換成剪影。
@@ -448,7 +449,8 @@ const MATRIX_SEEDS = 200;
 // 只動到全年齡、敏感抽得到哪些牌。五張單人女金標與 supplement 沒變。矩陣 1ebf7373 → 73d27122。
 // 同日第二次：igote、iei 從表情移到服裝、環境（候選池位移）；market stall 是攤位不是夜市，白天也抽得到。兩件都還原時指紋跟 73d27122 相同
 // （同一次的改名、只換小分類、8 張遮胸脫衣只限色情都沒動到矩陣）。矩陣 73d27122 → 629ff5a4。
-const MATRIX_GOLD = "629ff5a4";
+// 2026-12-28：閉眼不帶瞳色、壁燈和螢幕光不到戶外、燈泡串不配白天。矩陣 629ff5a4 → c54deb87。
+const MATRIX_GOLD = "c54deb87";
 
 function matrixSettings(over) {
   const s = defaultSettings(data);

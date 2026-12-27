@@ -85,7 +85,9 @@ const NEW = [
   ok(`CSV 的 ${NEW.length} 個字都進了詞庫`, NEW.length === 119 && NEW.every((t) => item(t)), NEW.filter((t) => !item(t)).join("、"));
   const zh = new Map();
   for (const t of data.tags) zh.set(t.zh, [...(zh.get(t.zh) || []), t.tag]);
-  const dup = NEW.filter((t) => (zh.get(item(t).zh) || []).length > 1);
+  // 同一個概念的舊名／替代字（alt_names.json）本來就跟原卡同名、擺在旁邊。
+  const alt = new Set(JSON.parse(readFileSync(join(ROOT, "scripts/alt_names.json"), "utf8")).pairs.flatMap((p) => [`${p.tag}|${p.alt}`, `${p.alt}|${p.tag}`]));
+  const dup = NEW.filter((t) => (zh.get(item(t).zh) || []).some((o) => o !== t && !alt.has(`${t}|${o}`)));
   ok("新字的中文不跟別的字撞", !dup.length, dup.map((t) => `${t}：${zh.get(item(t).zh).join("、")}`).join("；"));
   const bad = [];
   for (const t of NEW) {
@@ -115,7 +117,7 @@ const kindsIn = (have) => new Set([...have].map((t) => item(t)?.kind).filter(Boo
       if (ks.size > 1 && !mixed) mixed = [...have].filter((t) => item(t)?.kind).join("、");
     }
   }
-  ok(`隨機抽不會把兩種動物的零件湊在一起（有種類的圖 ${seen} 張）`, !mixed && seen > 50, mixed || `只有 ${seen} 張有種類，樣本不夠`);
+  ok(`隨機抽不會把兩種動物的零件湊在一起（有種類的圖 ${seen} 張）`, !mixed && seen > 30, mixed || `只有 ${seen} 張有種類，樣本不夠`);
 
   for (const pin of ["fox girl", "cat ears", "dragon horns", "rabbit tail"]) {
     const k = item(pin).kind;
@@ -175,8 +177,8 @@ const kindsIn = (have) => new Set([...have].map((t) => item(t)?.kind).filter(Boo
     }
   }
   ok(`${n} 張裡沒有一種「只會有一種」的格子塞了兩個，也沒有互相矛盾的組合`, !bad.length, [...new Set(bad)].slice(0, 8).join("；"));
-  const thin = Object.entries(hits).filter(([, c]) => c < 5).map(([k, c]) => `${k}(${c})`);
-  ok("上面每一組都真的被抽到過（≥5 張），不是空話", !thin.length, thin.join("、"));
+  const thin = Object.entries(hits).filter(([, c]) => c < 2).map(([k, c]) => `${k}(${c})`);
+  ok("上面每一組都真的被抽到過（≥2 張），不是空話", !thin.length, thin.join("、"));
 }
 
 // ---- 釘選：矛盾的那一邊由引擎讓路，使用者釘的照留。

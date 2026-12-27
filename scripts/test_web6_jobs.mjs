@@ -245,3 +245,50 @@ test('a checkpoint the server swapped is written back and announced once; a move
   assert.equal(await make(null, 'Illu/wai.safetensors'), null);
   assert.deepEqual(said, [['A/gone.safetensors', 'Illu/wai.safetensors']]);
 });
+
+// 2026-12-28：三個分頁一起連續印，瀏覽器的 6 條連線被佔滿，別的墨池頁打不開。全部分頁合計最多 4 條一直開著。
+test('every tab together keeps at most four print streams open; the others look in now and then and still finish', async () => {
+  const held = new Set();
+  const locks = {
+    request: async (name, opt, fn) => {
+      if (held.has(name)) return fn(null);
+      held.add(name);
+      try { return await fn({ name }); } finally { held.delete(name); }
+    },
+  };
+  const { streamSlot, createGenerator: make } = await moduleOf('web6/gen.js', 'const escapeForComfy = s => s;\n');
+  const got = [];
+  for (let i = 0; i < 6; i++) got.push(await streamSlot(locks));
+  assert.deepEqual(got.map(Boolean), [true, true, true, true, false, false]);
+  got[1]();
+  await tick();
+  assert.ok(await streamSlot(locks), 'a finished print gives its place back');
+  assert.ok(await streamSlot(null), 'no Web Locks (plain http on the LAN): no limit, as before');
+  // 位子都滿了：這張看一眼就放掉連線，過一下接上去，最後還是拿到成品。
+  Object.defineProperty(globalThis.navigator, 'locks', { value: locks, configurable: true });
+  let calls = 0, open = 0, most = 0, idle;
+  const ended = new Promise((r) => (idle = r));
+  const urls = [];
+  globalThis.fetch = async (u, o) => {
+    calls++; urls.push(u); open++; most = Math.max(most, open);
+    if (calls === 3) { open--; return response('j', [['done', { image: '/image', seed: 5 }]]); }
+    const s = liveStream('j');
+    s.push(calls === 1 ? 'queued' : 'progress', calls === 1 ? { prompt_id: 'p' } : { value: 3, max: 10 });
+    const enc = s.res.body.getReader();
+    const body = new ReadableStream({
+      pull: async (c) => { const { value } = await enc.read(); if (value) c.enqueue(value); },
+      start: (c) => o.signal.addEventListener('abort', () => { open--; c.error(new DOMException('x', 'AbortError')); }),
+    });
+    return new Response(body, { headers: { 'X-Gen-Job': 'j' } });
+  };
+  const shot = { positive: 'x', seed: 5 };
+  const notes = [];
+  make({ payload: () => ({}), update: (s) => notes.push(s.note), idle }).enqueue(shot);
+  await ended;
+  delete globalThis.navigator.locks;
+  assert.equal(shot.status, 'done');
+  assert.equal(most, 1);
+  assert.deepEqual(urls, ['/api/gen', '/api/gen/attach?job=j&since=1', '/api/gen/attach?job=j&since=2']);
+  assert.ok(notes.includes('繪製 3/10'));
+  assert.ok(!notes.some((n) => /斷了|沒有回應/.test(n)), 'letting go on purpose is not an error');
+});

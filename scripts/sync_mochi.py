@@ -130,6 +130,7 @@ TEST_FILES = {
     "test_engine_release.mjs": "test_mochi_engine.mjs",
     "test_setup_tasks.py": "test_setup_tasks.py",
     "test_fill_replay.py": "test_fill_replay.py",
+    "test_small_fixes_browser.mjs": "test_web6_small_fixes_browser.mjs",
     "test_tag_stats.py": "test_tag_stats.py",
     "test_engine_runtime.py": "test_engine_runtime.py",
     "test_engine_host.py": "test_engine_host.py",

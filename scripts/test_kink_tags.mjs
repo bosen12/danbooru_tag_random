@@ -44,8 +44,8 @@ const EXPECT = {
   "cross-section": { section: "pose", group: "sex", mutex: null, heat: SEX, gate: "any", layer: "normal", implies: [], needs: [], zh: "剖面圖" },
   "x-ray": { section: "pose", group: "sex", mutex: null, heat: SEX, gate: "any", layer: "normal", implies: [], needs: [], zh: "透視圖" },
   "crying with eyes open": { section: "pose", group: "face", mutex: "expression", heat: ALL, gate: "any", layer: "normal", implies: ["crying"], needs: [], zh: "睜眼流淚" },
-  "monster girl": { section: "feature", group: "race", mutex: null, heat: ALL, gate: "female", layer: "normal", implies: [], needs: ["female"], zh: "魔物娘" },
-  "demon girl": { section: "feature", group: "race", mutex: "race", heat: ALL, gate: "female", layer: "normal", implies: ["monster girl"], needs: ["female"], zh: "惡魔娘" },
+  "monster girl": { section: "feature", group: "race", mutex: "race", heat: ALL, gate: "female", layer: "normal", implies: [], needs: ["female"], zh: "魔物娘" },
+  "demon girl": { section: "feature", group: "race", mutex: "race", heat: ALL, gate: "female", layer: "normal", implies: [], needs: ["female"], zh: "惡魔娘" },
   "slime girl": { section: "feature", group: "race", mutex: "race", heat: ALL, gate: "female", layer: "normal", implies: ["monster girl"], needs: ["female"], zh: "史萊姆娘" },
   "cow girl": { section: "feature", group: "race", mutex: "race", heat: ALL, gate: "female", layer: "normal", implies: [], needs: ["female"], zh: "乳牛娘" },
   "futanari": { section: "feature", group: "body_f", mutex: null, heat: ALL, gate: "female", layer: "normal", implies: [], needs: ["female"], zh: "扶他" },
@@ -61,7 +61,7 @@ const EXPECT = {
   "virgin killer sweater": { section: "clothing", group: "top", mutex: "top", heat: ALL, gate: "female", layer: "garment", implies: ["sweater"], needs: ["female"], zh: "處男殺手毛衣" },
   "backless outfit": { section: "clothing", group: "onepiece", mutex: "onepiece", heat: ALL, gate: "female", layer: "garment", implies: [], needs: ["female"], zh: "露背裝" },
   "o-ring bikini": { section: "clothing", group: "onepiece", mutex: "onepiece", heat: ALL, gate: "female", layer: "garment", implies: ["bikini"], needs: ["female"], zh: "O環比基尼" },
-  "reverse bunnysuit": { section: "clothing", group: "onepiece", mutex: "onepiece", heat: ALL, gate: "female", layer: "garment", implies: [], needs: ["female"], zh: "逆兔女郎" },
+  "reverse bunnysuit": { section: "clothing", group: "onepiece", mutex: "onepiece", heat: ALL, gate: "female", layer: "garment", implies: ["reverse outfit"], needs: ["female"], zh: "逆兔女郎" },
   "harem outfit": { section: "clothing", group: "onepiece", mutex: "onepiece", heat: ALL, gate: "female", layer: "garment", implies: [], needs: ["female"], zh: "後宮舞孃裝" },
   "crotchless": { section: "clothing", group: "underwear", mutex: "underwear_bottom", heat: FLASH, gate: "female", layer: "garment", implies: [], needs: ["female"], zh: "開襠" },
   "chastity belt": { section: "clothing", group: "underwear", mutex: "underwear_bottom", heat: SEX, gate: "female", layer: "garment", implies: [], needs: ["female"], zh: "貞操帶" },
@@ -281,7 +281,7 @@ eq("explicit does not block guro", blocked("guro", "explicit"), false);
   const raceHits = { "demon girl": 0, "slime girl": 0, "cow girl": 0 };
   // 第六輪多了馬娘、妖精、改造人三個種族，種族格擲到的那 6 成分給 18 個：160 張時惡魔娘的期望值只剩 1 次左右，
   // 量到 0 是抽樣不夠，不是抽不到（800 張量到 9 次）。樣本放大到 400。
-  for (const d of sweep(diverse, new Set(), 400, 4000)) {
+  for (const d of sweep(diverse, new Set(), 1000, 4000)) {
     const have = tagSet(d);
     for (const t of Object.keys(raceHits)) if (have.has(t)) raceHits[t] += 1;
   }
@@ -292,7 +292,8 @@ eq("explicit does not block guro", blocked("guro", "explicit"), false);
   );
 
   const pinDemon = tagSet(draw(base(), pinsOf("demon girl"), 21));
-  ok("pinned demon girl keeps monster girl in normal mode", pinDemon.has("demon girl") && pinDemon.has("monster girl"));
+  // 2026-11-29 起附帶只留「缺了就不成立」的：惡魔娘不再硬帶魔物娘（改成相近的牌 kin）。
+  ok("pinned demon girl stays in normal mode", pinDemon.has("demon girl"));
   const pinCow = tagSet(draw(base(), pinsOf("cow girl"), 22));
   ok("pinned cow girl does not pull monster girl", pinCow.has("cow girl") && !pinCow.has("monster girl"));
 
@@ -389,7 +390,7 @@ eq("explicit does not block guro", blocked("guro", "explicit"), false);
     "object insertion", "tentacle sex", "sex machine", "large insertion",
     "urethral insertion", "egg laying", "nipple penetration",
     // 灌腸、植卵、騎假陽具不用她的手。補牌清單不自動塞這些，通用姿勢抽到了也算。
-    "enema", "egg implantation", "dildo riding",
+    "enema", "egg implantation", "dildo riding", "anal object insertion", "seikan hikou",
   ];
   let ampNoAct = 0;
   for (const d of sweep(sex, pinsOf("quadruple amputee"), 40, 8100)) {
@@ -569,10 +570,11 @@ const CSV_NEW = [
   eq("cat girl implies animal ears and not monster girl", item("cat girl").implies, ["animal ears"]);
   eq("kitsune does not imply fox girl", item("kitsune").implies, ["animal ears"]);
   eq("yandere does not take the expression slot", item("yandere").mutex, null);
-  eq("tentacle pit stays sex-only and indoors", {
+  // 11-29 起不硬帶 indoors：這個地點八成九畫在室外（outShare）。
+  eq("tentacle pit stays sex-only", {
     heat: item("tentacle pit").heat,
     implies: item("tentacle pit").implies,
-  }, { heat: SEX, implies: ["indoors"] });
+  }, { heat: SEX, implies: [] });
   eq("vacuum bed stays sex-only", item("vacuum bed").heat, SEX);
   eq("space is neither indoors nor outdoors", item("space").implies || [], []);
   eq("cloud can sit with a sky", item("cloud").mutex, null);
@@ -662,16 +664,16 @@ const CSV_NEW = [
   let bedOut = 0;
   for (const d of sweep(sex, pinsOf("vacuum bed"), 12, 15000)) {
     const have = tagSet(d);
-    if (!have.has("vacuum bed") || !have.has("indoors") || have.has("outdoors")) bedOut += 1;
+    if (!have.has("vacuum bed") || !(have.has("indoors") || have.has("interior")) || have.has("outdoors")) bedOut += 1;
   }
   eq("vacuum bed stays indoors", bedOut, 0);
 
   let pit = 0;
   for (const d of sweep(sex, pinsOf("tentacle pit"), 12, 15100)) {
     const have = tagSet(d);
-    if (!have.has("tentacle pit") || !have.has("indoors") || have.has("outdoors")) pit += 1;
+    if (!have.has("tentacle pit") || (have.has("indoors") && have.has("outdoors"))) pit += 1;
   }
-  eq("tentacle pit is an indoor place", pit, 0);
+  eq("tentacle pit stays, on one side of the door", pit, 0);
 
   let denial = 0;
   for (const d of sweep(pair, pinsOf("chastity belt", "orgasm denial"), 12, 15200)) {

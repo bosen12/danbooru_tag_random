@@ -315,6 +315,18 @@ ok("修臉早就裝好：直接完成", state("face") == "done")
 ran = reset({("fetch_face_detailer.py", "--check"): 3})
 st._last_check[0] = "face detailer check: nodes ok, model ok, sam missing"
 _real_check = st._check
+for key, run, node in (("face", st._face, "Impact Pack"), ("tagger", st._tagger, "WD14 Tagger"), ("pose", st._pose, "ControlNet Aux")):
+    reset({})
+    st._check = lambda script, *a: 5
+    run()
+    text = st._state[key]["text"]
+    ok(f"找不到 ComfyUI 資料夾、節點沒裝（{key}）：說沒裝，不是叫人重開", state(key) == "skip" and f"還沒裝 {node}" in text and "重開 ComfyUI" not in text, text)
+    reset.world[key] = True
+    run()
+    ok(f"找不到資料夾、但節點載入了（{key}）：照樣算好", state(key) == "done", str(st._state[key]))
+st._check = _real_check
+ran = reset({("fetch_face_detailer.py", "--check"): 3})
+st._last_check[0] = "face detailer check: nodes ok, model ok, sam missing"
 st._check = lambda script, *a: 3
 st._face()
 st._check = _real_check
