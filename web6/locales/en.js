@@ -2869,7 +2869,7 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 帶著合成池的牌和現在的設定，一步步看 AI 怎麼補（開新分頁，不會改動合成池）|Take the pool and your current settings, and watch step by step how Smart Fill draws (opens a new tab; your pool stays as it is)
 合成池還是空的：先放一張牌，補牌解析才有起手牌|The pool is empty. Add a card first so Fill analysis has an opening hand
 瀏覽器存不下這一手，補牌解析開不了|The browser could not store this hand, so Fill analysis cannot open
-現在用不到：選「AI先」、花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works with AI first, Category set to All, and cards in the pool.
+現在用不到：花色選「全部」、合成池裡有牌（或選「引擎先」）時才有作用。|Not in use right now: it works when Category is All and the pool has cards (or with Engine first).
 開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。|On: fewer near-identical hands across draws. Off: cards fit your picks more closely, but repeats are more likely.
 現在用不到：花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works when Category is All and the pool has cards.
 連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。|Fewer near-identical sets in long runs, but cards may match a little less closely.
