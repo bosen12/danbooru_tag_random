@@ -2089,8 +2089,8 @@ const ALBUM_FIXTURE = [
           const appC = w6("app.js");
           const enC = w6("locales/en.js");
           const enParam = enC.slice(enC.indexOf("const parameterized = String.raw`"));
-          ok("按住 G／P 不放（鍵盤自動重複）只算第一下；疊印台的 G 也是",
-            appC.includes('if (e.repeat && (e.key === "g" || e.key === "G" || e.key === "p" || e.key === "P"))') && w6("fuse.js").includes("if (!e.repeat) printNow();"));
+          ok("按住 G／P／X 不放（鍵盤自動重複）只算第一下；疊印台的 G 也是",
+            appC.includes('if (e.repeat && (e.key === "g" || e.key === "G" || e.key === "p" || e.key === "P" || e.key === "x" || e.key === "X"))') && w6("fuse.js").includes("if (!e.repeat) printNow();"));
           ok("Z 復原的指紋含權重（之後調過份量就不給復原）；封鎖時拿掉的偏好卡牌復原時放回托盤",
             appC.includes('[...weights].map(([t, w]) => `${t}=${w}`).sort().join("|")') && appC.includes("undoTo.hand = tag;") && appC.includes("hand.add(s.before.hand, null, { quiet: true })"));
           ok("「全部撤下」整批撤、一則提示、一次全部放回去（removeShot 的 quiet）",
@@ -2443,6 +2443,8 @@ const ALBUM_FIXTURE = [
           ['["G", "付印"]', '["P", "付印"]'],
           ['["Z", "復原（Ctrl Z 也可以）：提示上的「復原」；沒有的話撿回剛才封鎖、拿出的那一張"]', '["Z", "提示上有「復原」時：復原（清空合成池、撤下成品…）"]'],
           ['\n      ["Delete", "字盒的牌：丟進廢字簍（按 Z 撿回來）"],', ""],
+          // 2026-12-27 web6 正在畫的那張可以跳過（X）。
+          ['\n      ["X", "跳過正在畫的那張，後面的照印"],', ""],
           // 2026-10-27 web6 的卡冊：卡盒改成偏好卡牌（web7 照舊）。
           ['["B", "打開、收起偏好卡牌"]', '["B", "打開、收起卡盒"]'],
           // 2026-12-06 web6 的解析池沒有找牌的框，「/」不列（web7 沒有解析池）。
