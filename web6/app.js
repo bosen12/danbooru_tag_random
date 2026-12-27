@@ -3686,7 +3686,30 @@ const generator = createGenerator({
         noteDone(shot);
         askCommunityAfterFirstImage(busyNow);
       }
-      else if (shot.status === "failed") sfx.fail();
+      else if (shot.status === "failed") {
+        sfx.fail();
+        // 印壞的那張不在畫面上（跟 noteDone 同一套判斷；開著它的詳情也算看得到）：說一聲，按「看看」捲過去。
+        const node = shotNodeOf(shot);
+        shot._failAway = !!node && !document.hidden && !shotInView(node) && liveShotView?.id() !== shot.id;
+        if (shot._failAway) {
+          const away = shots.filter((s) => s._failAway && s.status === "failed");
+          // 連著印的時候不要壞一張跳一次：第一張馬上說，之後隔 30 秒、或這一輪的最後一張，才把張數一起說。
+          const said = Math.max(0, ...away.map((s) => s._failSaid || 0));
+          if (Date.now() - said > 30000 || (generator.pending <= 1 && !infinite)) {
+            shot._failSaid = Date.now();
+            toast(away.length > 1 ? `${away.length} 張印壞了` : "有一張印壞了", {
+              later: true,
+              ms: 8000,
+              action: { label: "看看", run: () => {
+                // 去看過了：下次印壞從頭數。
+                for (const s of away) s._failAway = false;
+                doneQueue = [shot];
+                goToDone();
+              } },
+            });
+          }
+        }
+      }
       shot._heard = shot.status;
     }
     // 按停（或別的地方取消）的那幾張：留一下讓人看到「取消了」，再一起從牆上收掉。
