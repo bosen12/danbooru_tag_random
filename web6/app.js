@@ -115,6 +115,7 @@ import { danbooruLinks } from "./danbooru-link.js";
 import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated, tagMapButton } from "./related.js";
 import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
 import { castExclude, castOf } from "./ai-cast.js";
+import { rerollOne } from "./reroll-card.js";
 import { scrollLocked } from "./scroll-lock.js";
 import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange, onAiFillPrefsChange, aiFillSectionLabel } from "./pool-complete.js";
 import { readHandHistory, rememberHand, avoidRepeats, setAvoidRepeats, onAvoidChange } from "./hand-memory.js";
@@ -6438,18 +6439,17 @@ function reprint(shot) {
 }
 
 /**
- * 成品詳情裡的「換掉這張重抽」：這張成品其他的牌暫時釘住（不放進合成池）、這張這一次排除，
- * 時代、分級跟著那張，用同一顆種子只抽一次牌；模型、尺寸、份量照那張。新的成品排在牆的最前面，
+ * 成品詳情裡的「換掉這張重抽」：這張成品其他的牌都留著、只換這一張（怎麼換見 reroll-card.js），
+ * 時代、分級跟著那張；生圖種子、模型、尺寸、份量也照那張。新的成品排在牆的最前面，
  * 標「換了：A → B」。那張有印過就接著送去印（兩張擺在一起比較），只抽牌的就只抽牌。
  */
 function rerollCard(shot, tag, btn, closeCard) {
-  const kept = [...shot.mine, ...shot.drawn.map((d) => d.tag)].filter((t) => t !== tag && lib.byTag.has(t));
   const era = shot.era === "mixed" ? { eras: [...ERAS], eraMix: true } : ERAS.includes(shot.era) ? { eras: [shot.era], eraMix: false } : {};
   const base = sanitizeSettings({ ...settings, rating: shot.rating || settings.rating, ...era }, data);
   // 群組：照那張當時用的那幾組（還在的話），現在勾的不管 —— 以前只在「現在勾著的」裡找，改勾別組後換牌會從別組抽。
   // 那張沒用群組就照現在的勾選。
   const rerollSettings = withGroupPools(withFavChars(base), cachedGroups(), shot.seed, shot.groupIds ? { only: shot.groupIds, usable: (t) => !groupCardBlocked(t, base) } : { usable: (t) => !groupCardBlocked(t, base) });
-  const drawn = drawWithSeed(lex, rerollSettings, new Set(kept), new Set([...bans, ...HARD_BANNED, tag]), shot.seed, { trace: true });
+  const got = rerollOne(lex, { settings: rerollSettings, mine: shot.mine, drawn: shot.drawn, tag, banned: [...bans, ...HARD_BANNED], seed: shot.seed });
   const snapshot = {
     width: shot.width, height: shot.height, rating: shot.rating, loras: structuredClone(shot.loras || []), ckpt: shot.ckpt,
     workflowId: shot.workflowId, sampling: shot.sampling || {}, pose: shot.pose || null,
@@ -6459,20 +6459,22 @@ function rerollCard(shot, tag, btn, closeCard) {
     weights: shot.weights || {},
     pinOrder: shot.mine,
   };
-  const next = drawn.positive && String(drawn.positive).trim() ? makeShot(drawn, shot.seed, new Set(shot.mine), snapshot, rerollSettings) : null;
+  const next = got && String(got.drawn.positive || "").trim() ? makeShot(got.drawn, shot.seed, new Set(shot.mine), snapshot, rerollSettings) : null;
   // 只比牌（品質詞、分級詞不算）：換了哪幾張是給人看的。
   const before = new Set([...shot.mine, ...shot.drawn.map((d) => d.tag)].filter((t) => lib.byTag.has(t)));
   const after = next ? new Set([...next.mine, ...next.drawn.map((d) => d.tag)]) : before;
   const to = [...after].filter((t) => !before.has(t));
   if (!next || !to.length) {
     refuse(btn);
-    toast(`「${zh(tag)}」這個位置抽不出別張了：規則、廢字簍把其他的都擋掉了`);
+    toast(lib.byTag.get(tag)?.item.section === "subject"
+      ? `「${zh(tag)}」換不掉：人數是照「人物」設定和留下的牌定的`
+      : `「${zh(tag)}」換不掉：同類的牌都跟留下的牌合不來，或被規則、廢字簍擋著`);
     return;
   }
   const from = [...before].filter((t) => !after.has(t));
   // 留下來的牌標著原本的來歷（附帶、時代…）；它們這次是「暫時釘住」的，不是新抽的。
   const src = new Map(shot.drawn.map((d) => [d.tag, d.src]));
-  next.drawn = next.drawn.map((d) => (src.has(d.tag) ? { ...d, src: src.get(d.tag) } : d));
+  next.drawn = next.drawn.map((d) => ({ ...d, src: src.get(d.tag) || got.src.get(d.tag) || d.src }));
   next.swap = { from, to };
   const gen = shot.status !== "drawn";
   closeCard?.();
@@ -7101,7 +7103,7 @@ function showCard(tag, from, { shot = null, src = null, into = null, trail = [] 
           ? el("button", { class: "btn btn-pool", type: "button", onclick: () => { unpin(tag); sheet.close(); } }, "拿出合成池")
           : el("button", { class: swapShot ? "btn" : "btn btn-primary", type: "button", onclick: () => { const a = artNow(); sheet.close(); pin(tag); if (a) flyInto(tag, a.rect); } }, "放進合成池"),
         swapShot
-          ? el("button", { class: "btn btn-primary reroll-card", type: "button", title: "這張成品的其他牌不動，只把這張換掉、同一顆種子重抽一次", onclick: (e) => rerollCard(swapShot, tag, e.currentTarget, () => sheet.close()) }, "換掉這張重抽")
+          ? el("button", { class: "btn btn-primary reroll-card", type: "button", title: "這張成品的其他牌不動，只換掉這張（和跟它一起來的牌），種子照舊", onclick: (e) => rerollCard(swapShot, tag, e.currentTarget, () => sheet.close()) }, "換掉這張重抽")
           : null,
       ],
     }

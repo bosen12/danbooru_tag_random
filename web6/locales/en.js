@@ -1745,7 +1745,7 @@ LoRA 面板：換到 LoRA 1／LoRA 2 那一槽|LoRA panel: switch to slot LoRA 1
 跟原圖一樣|Same as this image
 換掉原圖 LoRA 的觸發詞|Swaps this image's LoRA trigger words
 換掉這張重抽|Swap this card and redraw
-這張成品的其他牌不動，只把這張換掉、同一顆種子重抽一次|Keep the other cards, swap only this one, and redraw once with the same seed
+這張成品的其他牌不動，只換掉這張（和跟它一起來的牌），種子照舊|Keep the other cards and swap only this one (plus any cards that came with it); the seed stays the same
 換一張|Swap this one
 四張都一樣：|Same on all four: 
 詞庫裡沒有這張牌了|This card is no longer in the dictionary
@@ -4699,7 +4699,8 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 換好了，但這台找不到：{0}|Switched, but this computer is missing: {0!}
 這台找不到 {0}，其他照那張|Missing {0!} here; everything else matches
 模型換成 {0} 了|Models switched to {0!}
-「{0}」這個位置抽不出別張了：規則、廢字簍把其他的都擋掉了|No other card fits “{0}”'s slot: rules and Blocked cards rule out the rest
+「{0}」換不掉：同類的牌都跟留下的牌合不來，或被規則、廢字簍擋著|“{0}” can't be swapped: every card of its kind clashes with the ones kept, or is ruled out by the rules or Blocked cards
+「{0}」換不掉：人數是照「人物」設定和留下的牌定的|“{0}” can't be swapped: the headcount follows the People setting and the cards kept
 換了：{0} → {1}，送去印了|Swapped: {0} → {1}, sent to print
 換了：{0} → {1}|Swapped: {0} → {1}
 只重抽試印 {0} 的這個位置，其他補的牌不動|Redraw only this slot in proof {0}; other engine cards stay
