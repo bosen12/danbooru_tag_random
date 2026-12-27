@@ -402,6 +402,19 @@ test("Smart Fill's cast filter follows the People setting but never fights a car
   assert.deepEqual(cast.castOf(lex, ["1girl", "beach"]), { girl: true, boy: false });
   assert.equal(cast.castOf(lex, ["beach"]), null);
 });
+// 開了女或男，AI 補牌還補「沒有人物」，整張變成沒有人的風景圖（2026-12-27：女＋公園 20 手有 16 手）。
+test("Smart Fill never empties the picture of people unless you placed No humans yourself", () => {
+  const tags = [...PEOPLE, { tag: "no humans", gate: "any" }, { tag: "scenery", gate: "any" }];
+  const lex = { data: { tags }, byTag: new Map(tags.map((it) => [it.tag, it])) };
+  for (const who of [{ girl: true }, { boy: true }, { girl: true, boy: true }]) {
+    const label = JSON.stringify(who);
+    assert(cast.castExclude(lex, who, ["beach"]).includes("no humans"), label);
+    assert(!cast.castExclude(lex, who, ["beach"]).includes("scenery"), label + "：風景跟人物不衝突，不擋");
+    assert(!cast.castExclude(lex, who, ["no humans", "beach"]).includes("no humans"), label + "：自己放的不擋");
+  }
+  assert.deepEqual(cast.castExclude(lex, { girl: true }, ["1boy"]), ["no humans"], "兩邊的人都在場：只擋沒有人物");
+  assert.deepEqual(cast.castExclude(lex, {}, ["beach"]), [], "兩邊都沒開：不擋");
+});
 
 function fillHarness(fetch, order = "ai") {
   const h = harness();
