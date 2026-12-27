@@ -3610,7 +3610,7 @@ AI 比大家更常用它。|AI uses it more than artists do.
 {0} 次裡大概出現 {1} 次。|It appears about {1} times in {0} presses. 
 剛出過的牌，下一次幾乎不會再出現。|Right after it appears, the next press almost never repeats it.
 剛出過，下一次又出現的機會 {0}。|Right after it appears, the next press repeats it {0} of the time.
-你在墨池選引擎先抽：底牌每次重抽，這裡只用池中的牌起手，當參考。|Mochi is set to Engine first, which redraws the base each time. This starts from the pool only, so treat it as a guide.
+你在墨池選引擎先抽：底牌每次重抽。這裡用池中的牌起手，當參考。|Mochi is set to Engine first, which redraws the base each time. This starts from your pool, so treat it as a guide.
 「避開重複」現在是開的，這裡照開的算。|“Avoid repeats” is on, so this is counted with it on.
 「避開重複」現在是關的，這裡照關的算。|“Avoid repeats” is off, so this is counted with it off.
 試補的 {0} 次|{0} test fills
@@ -3873,7 +3873,6 @@ AI 比大家更常用它。|AI uses it more than artists do.
 兩邊本來就會避開最近 30 次的同類畫面；開著還會拿整手牌跟前面 100 次比，太像就扣分。你放進合成池的牌和「單人」不算重複。|Both sides already avoid similar scenes from the last 30 draws. With it on, the whole hand is also compared with the last 100, and being too alike costs points. Your pool cards and “solo” never count as repeats.
 手牌已經指定場景時，會優先守住場景，開和關的結果會一樣。|When the hand already names a scene, keeping it comes first, and on and off give the same result.
 想每次都不一樣就開著；想緊貼原本的題材、不在意重複，就關掉。|Leave it on for variety. Turn it off to stay close to the theme if repeats are fine.
-你在墨池選引擎先抽：底牌每次重抽，沒有避開重複，這裡只能當參考。|Mochi is set to Engine first, which redraws the base each time without avoiding repeats. Treat this as a guide.
 抽到 {0} 次|Up to {0}
 第 {0}／{1} 次|{0} of {1}
 {0}／{1} 次|{0} of {1}
@@ -3916,7 +3915,6 @@ AI先抽|AI first
 不補附帶的牌|No extra cards
 廢字簍和跳過清單的 {0} 張不抽|{0} trashed or skipped cards are never drawn
 避開重複從哪裡算起|Where Avoid repeats starts
-你在墨池選引擎先抽：底牌每次重抽，沒有避開重複。這裡用池中的牌起手，每次都從頭開始。|Mochi is set to Engine first, which redraws the base each time without avoiding repeats. This starts fresh from the pool every time.
 照我最近抽的 {0} 手|Follow my last {0} draws
 跟在墨池按下去的下一次一樣，會避開你最近抽過的牌。|Same as your next press in Mochi: it avoids cards you drew recently.
 從頭開始|Start fresh
