@@ -788,6 +788,7 @@ ComfyUI 沒開：可以先只抽牌、挑牌，開了再生圖。|ComfyUI is not
 印好了，後來撤下|Generated, then discarded
 印壞|Failed
 印壞了|Generation failed
+有一張印壞了|One image failed to generate
 取消了|Canceled
 上次中斷了|Previous generation interrupted
 送去印這張|Generate this image
@@ -4464,6 +4465,7 @@ LoRA 觸發詞|LoRA trigger
 正在印，畫到 {0}%|Generating · {0}%
 還有 {0} 張排著，回去才接著印|{0} queued images will resume when you return
 印好了 {0} 張|{0} images ready
+{0} 張印壞了|{0} images failed to generate
 {0}印好了 {1} 張|{0} generated {1} images
 繪製 {0}/{1}|Generating {0}/{1}
 Comfy 靜默超過 {0} 秒，這張放棄|ComfyUI did not respond for {0} seconds. Generation stopped.
