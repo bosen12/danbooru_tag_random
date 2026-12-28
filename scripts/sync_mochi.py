@@ -40,6 +40,7 @@ SCRIPT_FILES = [
     "build_portable.py", "build_desktop.py",
     # 「相關的牌」與 wiki 說明的重產腳本（related_from_dataset.py 用 fetch_related_tags.py 的共用函式）。
     "fetch_related_tags.py", "related_from_dataset.py", "fetch_tag_wiki.py", "fetch_danbooru_meta.py", "train_tag_completer.py", "train-completer.bat",
+    "train_tag_completer_v8.py", "v8_exams.py", "v8_train_monitor.py", "train-completer-v8.bat", "train-completer-v8.md",
     # 詞庫重做之後的兩步：卡冊的加入日（tag_dates.py：開源版只補新牌的日期，舊的不動）、
     # 每個字的 CLIP token 數（token_counts.py：要 transformers，用 ComfyUI 內嵌的 python 跑）。
     "tag_dates.py", "token_counts.py",
