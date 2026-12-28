@@ -628,6 +628,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+call %PY% scripts\test_odds_gpu.py
+if errorlevel 1 (
+  pause
+  exit /b 1
+)
 call %PY% scripts\test_fill_replay.py
 if errorlevel 1 (
   pause
