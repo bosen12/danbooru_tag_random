@@ -1129,6 +1129,9 @@ function isFixedTag(tag) {
   if ((lex.data.quality || []).includes(tag)) return true;
   if ((lex.data.alwaysEnv || []).includes(tag)) return true;
   if ((lex.data.nsfwTail || []).includes(tag)) return true;
+  if ((lex.data.questionableTail || []).includes(tag)) return true;
+  if ((lex.data.sensitiveTail || []).includes(tag)) return true;
+  if ((lex.data.sfwTail || []).includes(tag)) return true;
   return !lex.byTag.has(tag);
 }
 

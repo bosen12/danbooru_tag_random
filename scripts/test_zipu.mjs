@@ -110,7 +110,7 @@ const status = (e) => e.items.map((it) => `${it.card?.tag}:${it.status}`).join("
 
   const pos = printPositive(world, e);
   ok("print POS starts with the cast and ends with the quality tail", pos.startsWith("1girl, solo, adult, red hair") && pos.endsWith("amazing quality"), pos);
-  ok("print POS is general-rated", pos.includes("sfw, general"));
+  ok("print POS is general-rated", pos.split(", ").includes("general"));
 }
 
 /* ---------- 內容 ---------- */
@@ -150,7 +150,7 @@ const status = (e) => e.items.map((it) => `${it.card?.tag}:${it.status}`).join("
   a.round.score = a.round.target - 1;
   const again = play(world, a, a.round.hand.slice(0, 1));
   ok("reaching the target wins the commission", again.outcome === "won" && a.phase === "cashout");
-  ok("a won commission queues a print", a.prints.length === 1 && a.prints[0].positive.includes("sfw, general"));
+  ok("a won commission queues a print", a.prints.length === 1 && a.prints[0].positive.split(", ").includes("general"));
   const money = a.money;
   collect(world, a);
   ok("collecting pays out and opens the shop", a.phase === "shop" && a.money > money && a.shop.items.length === 3);
