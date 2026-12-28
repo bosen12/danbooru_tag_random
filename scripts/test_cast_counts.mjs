@@ -244,10 +244,11 @@ const boyChars = settings({ girl: false, boy: true, drawCharacter: true });
   ok("只有男生、池子空著：照舊抽得到", drawn({ girl: false, boy: true }, 150).size > 0);
   ok("群組裡的精靈：只有女生也放得進去", drawn({ girl: true, boy: false }, 5, { feature: ["elf"] }).has("elf"));
 
-  // 卡面還是當初畫的男生：提示詞沒變，已經有圖的人不會被當成舊版重抓。
+  // 卡面：8 種重畫成女生（v15 卡面包，2026-12-28），其餘還是當初畫的男生，已經有圖的人不會被當成舊版重抓。
+  const REDRAWN = ["elf", "dark elf", "oni", "vampire", "zombie", "tanuki", "lamia", "centaur"];
   const jobsFile = new Map(JSON.parse(readFileSync(join(ROOT, "scripts", "card_jobs.json"), "utf8")).map((j) => [j.tag, j.positive]));
-  const redrawn = NEUTRAL.filter((t) => !jobsFile.get(t)?.startsWith("1boy, solo, adult male, "));
-  ok("這些種族的卡面提示詞照舊", redrawn.length === 0, redrawn.join(", "));
+  const wrong = NEUTRAL.filter((t) => !jobsFile.get(t)?.startsWith(REDRAWN.includes(t) ? `1girl, solo, adult, ${t}, ` : "1boy, solo, adult male, "));
+  ok("種族的卡面提示詞：重畫的 8 種是女生，其餘照舊", wrong.length === 0, wrong.join(", "));
 }
 
 if (failed) {

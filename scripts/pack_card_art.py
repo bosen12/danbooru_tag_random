@@ -29,6 +29,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "web" / "cards"
 
+# 分級是全年齡、但畫出來的圖不適合放進公開包的牌（v15 打包前逐張看過挑的）：太露、綑綁，或看起來年紀偏小。
+# 牌照用，只是不公開圖：下載的人缺這幾張，照「包裡沒有的自己烘」處理。
+HOLD_BACK = {
+    "white slingshot swimsuit",
+    "revealing layer",
+    "bound thighs",
+    "hololive summer 2023 swimsuit",
+    "trinity general school swimsuit",
+    "sailor swimsuit (idolmaster)",
+    "angel's 24 uniform (blue archive)",
+}
+
 
 def hard_banned() -> set[str]:
     """永遠不抽的字（web/rules/hardban.js，唯一的一份；2026-11-28 以前在 card-art.js）。讀不到就不打包，不猜。"""
@@ -122,6 +134,7 @@ def main() -> int:
         for k, v in manifest.items()
         if isinstance(v, dict)
         and k not in banned
+        and k not in HOLD_BACK
         # 角色牌是版權角色：不公開，每台自己烘（專案主 2026-10-10）。
         and k not in characters
         and v.get("kind") != "character"
