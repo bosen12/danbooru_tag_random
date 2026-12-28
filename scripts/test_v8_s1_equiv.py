@@ -33,7 +33,12 @@ import scene_plan  # noqa: E402
 import tag_completer  # noqa: E402
 
 SNAP = ROOT / "data" / "v73_baseline_snapshot"
-PATHS = dict(model_path=tag_completer.MODEL_PATH, darkroom_path=tag_completer.DARKROOM_MODEL_PATH, lex_path=tag_completer.LEXICON_PATH)
+_V5_MODEL = SNAP / "tag_completer.npz"
+PATHS = dict(
+    model_path=_V5_MODEL if _V5_MODEL.exists() else tag_completer.MODEL_PATH,
+    darkroom_path=tag_completer.DARKROOM_MODEL_PATH,
+    lex_path=tag_completer.LEXICON_PATH,
+)
 CAST = ["1girl", "large breasts"]
 
 
