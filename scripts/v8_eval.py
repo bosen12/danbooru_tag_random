@@ -475,6 +475,7 @@ def run_eval(
     topic_rounds: int = 12,
     s1_opts: dict[str, Any] | None = None,
     seed_offset: int = 0,
+    model_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run full frozen S0 offline evaluation suite and save JSON report."""
     import reroll_policy as rp  # noqa: E402
@@ -482,6 +483,8 @@ def run_eval(
     import tag_completer  # noqa: E402
 
     extra_kw: dict[str, Any] = dict(s1_opts or {})
+    if model_path is not None:
+        extra_kw["model_path"] = Path(model_path)
     tc = load_s1_experiment() if "s1_cfg" in extra_kw else tag_completer
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -884,7 +887,8 @@ def run_eval(
 
     report = {
         "run_name": run_name,
-        "s1_opts": extra_kw,
+        "model_path": str(model_path or tag_completer.MODEL_PATH),
+        "s1_opts": {k: (str(v) if isinstance(v, Path) else v) for k, v in extra_kw.items()},
         "seed_offset": seed_offset,
         "elapsed_sec": round(time.monotonic() - t_eval0, 1),
         "set_pr": pr_summary,
@@ -914,6 +918,7 @@ def main():
     ap.add_argument("--topic-rounds", type=int, default=12)
     ap.add_argument("--s1-json", type=str, default="", help="Optional JSON dict of S1 experiment flags passed to complete()")
     ap.add_argument("--seed-offset", type=int, default=0, help="Noise check only: shift every seed by N (frozen runs use 0)")
+    ap.add_argument("--model-path", type=Path, default=None, help="Optional model .npz path (e.g. data/v8_models/tag_completer_v8a.npz)")
     args = ap.parse_args()
 
     if args.build_s0_data:
@@ -928,6 +933,7 @@ def main():
             topic_rounds=args.topic_rounds,
             s1_opts=s1_opts,
             seed_offset=args.seed_offset,
+            model_path=args.model_path,
         )
     if not args.build_s0_data and not args.eval:
         ap.print_help()
