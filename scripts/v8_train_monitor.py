@@ -24,6 +24,7 @@ import json
 import os
 import threading
 import time
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -204,17 +205,51 @@ def make_handler(store: Store):
     return Handler
 
 
+def detect_comfy_python() -> str:
+    """從 config.json 的 comfy.checkpointDir 往上找 ComfyUI 內嵌的 python_embeded/python.exe。"""
+    cfg_path = ROOT / "config.json"
+    if not cfg_path.is_file():
+        return ""
+    try:
+        cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    d = (cfg.get("comfy") or {}).get("checkpointDir") or ""
+    if not d:
+        return ""
+    p = Path(d)
+    for anc in (p, *p.parents):
+        cand = anc / "python_embeded" / "python.exe"
+        if cand.is_file():
+            return str(cand)
+    return ""
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="墨池 V8a 訓練現場監控網頁")
     ap.add_argument("--port", type=int, default=8798)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--live-dir", type=Path, default=DEFAULT_LIVE_DIR)
+    ap.add_argument("--open", action="store_true", help="啟動後自動用瀏覽器開啟監控網頁")
+    ap.add_argument("--detect-py", action="store_true", help="印出 config.json 對應的 ComfyUI python.exe 路徑後離開")
     args = ap.parse_args(argv)
+    if args.detect_py:
+        print(detect_comfy_python())
+        return
     live_dir = args.live_dir if args.live_dir.is_absolute() else (Path.cwd() / args.live_dir)
+    url = f"http://{args.host}:{args.port}/"
     store = Store(live_dir)
-    httpd = ThreadingHTTPServer((args.host, args.port), make_handler(store))
+    try:
+        httpd = ThreadingHTTPServer((args.host, args.port), make_handler(store))
+    except OSError:
+        print(f"[monitor] {url} 已在執行中", flush=True)
+        if args.open:
+            webbrowser.open(url)
+        return
     httpd.daemon_threads = True
-    print(f"[monitor] http://{args.host}:{args.port}/  (live-dir: {live_dir})", flush=True)
+    print(f"[monitor] {url}  (live-dir: {live_dir})", flush=True)
+    if args.open:
+        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

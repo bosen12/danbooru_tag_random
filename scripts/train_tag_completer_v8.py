@@ -1072,7 +1072,7 @@ def _train(args, live: LiveLog):
     # ---------------- 條件抽樣器與開訓前 50/50 斷言
     rng = np.random.default_rng(args.seed)
     rng_mon = np.random.default_rng(args.seed + 31)  # 監控抽樣專用：改 --sample-every 不會動到訓練亂數
-    sampler =CondSampler(rng, train_rows, d, all_weights, all_quals, all_eras, all_arch_w, args)
+    sampler = CondSampler(rng, train_rows, d, all_weights, all_quals, all_eras, all_arch_w, args)
     chk = CondSampler(np.random.default_rng(args.seed + 99), train_rows, d, all_weights, all_quals, all_eras, all_arch_w, args)
     sums = {c: [0.0, 0.0, []] for c in (1, 2, 3)}
     n_chk = 16 if dry else 128
@@ -1775,7 +1775,7 @@ def _train(args, live: LiveLog):
                 live.append("metrics.jsonl", rec)
                 live.update(state="training", epoch=ep, step=step + 1, global_step=global_step, eta_sec=round(remaining, 1),
                             img_per_sec=rec["img_per_sec"], vram_gb=rec["vram_gb"], last_loss=vals[0], lr=rec["lr"])
-                if global_step == args.log_every or dry:
+                if global_step == args.log_every or (step + 1) % 200 == 0 or step == steps_per_epoch - 1 or dry:
                     print(f"  [ep {ep} step {step+1}/{steps_per_epoch}] loss={vals[0]:.3f} bce={vals[1]:.2f} list={vals[2]:.3f} "
                           f"comp={vals[3]:.4f} | {rec['img_per_sec']:.0f} img/s | VRAM {vram:.2f} GB | cap50/50={cap_share}", flush=True)
                 acc_loss.zero_()
