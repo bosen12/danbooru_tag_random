@@ -293,7 +293,8 @@ class Fake:
 odds_gpu.Gpu = Fake
 odds_gpu.main(sys.argv[1])"""
         name = address()
-        proc = subprocess.Popen([sys.executable, "-B", "-c", code, name], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        fake_env = {**os.environ, "OPENBLAS_NUM_THREADS": "4", "OMP_NUM_THREADS": "4"}
+        proc = subprocess.Popen([sys.executable, "-B", "-c", code, name], cwd=ROOT, env=fake_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.addCleanup(lambda: (proc.kill(), proc.wait(), proc.stdin.close(), proc.stdout.close()))
         self.assertEqual(json.loads(proc.stdout.readline()), {"name": "Fake", "kind": "cuda"})
         server._ODDS_GPU["card"] = "Fake"
