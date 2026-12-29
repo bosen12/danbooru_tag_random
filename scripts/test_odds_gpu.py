@@ -279,7 +279,7 @@ class ServerTest(unittest.TestCase):
         request = dict(runs=[{"tags": ["1girl", "rain"], "rounds": 3, "chains": 8, "from": 0, "avoid": True}], rating="general", heat="tease", mode="balanced", seed=7, exclude=[])
         code = """import sys, os; sys.path[:0] = ['scripts', '.']
 import numpy as np, odds_batch, odds_gpu, tag_completer as tc
-left = [40]
+left = [12]
 class Fake:
     name, kind = 'Fake', 'cuda'
     def __init__(self, m): self.m = m
