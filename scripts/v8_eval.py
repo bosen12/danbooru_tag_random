@@ -93,7 +93,7 @@ FROZEN_17_TOPICS: list[dict[str, Any]] = [
     {"id": "t02_bedroom_e", "tags": ["1girl", "bedroom"], "rating": "explicit", "heat": "mixed"},
     {"id": "t03_onsen_e", "tags": ["1girl", "onsen"], "rating": "explicit", "heat": "mixed"},
     {"id": "t04_kitchen_e", "tags": ["1girl", "kitchen"], "rating": "explicit", "heat": "mixed"},
-    {"id": "t05_pool_f", "tags": ["1girl", "swimming pool"], "rating": "free", "heat": "mixed", "picked_rating": "explicit"},
+    {"id": "t05_pool_f", "tags": ["1girl", "pool"], "rating": "free", "heat": "mixed", "picked_rating": "explicit"},
     {"id": "t06_beach_g", "tags": ["1girl", "beach"], "rating": "general", "heat": "mixed"},
     {"id": "t07_fishing_g", "tags": ["1girl", "fishing"], "rating": "general", "heat": "mixed"},
     {"id": "t08_piano_g", "tags": ["1girl", "playing piano"], "rating": "general", "heat": "mixed"},
@@ -680,11 +680,14 @@ def run_eval(
     meta = tc._load_lex_meta(tc.LEXICON_PATH)
     plan_cfg = scene_plan.Config()
 
-    def near_set(tags: list[str], rating: str) -> set[str]:
+    def near_set(tags: list[str], rating: str, picked_rating: str | None = None) -> set[str]:
         """切題的牌（同 scripts/test_v72_variety.py）：給題目時的機率比只給人物時高一倍以上。
-        一律用 V7.3 原版設定（不帶 S1 旗標）算，所有消融共用同一份參考，跟權重一樣是固定的。"""
+        一律用凍結主幹（v9_rank=False, v9_cont_cal=False，不帶 S1 旗標）算，所有消融共用同一份參考。"""
         def odds(ts):
-            res = tc.complete(ts, rating=rating, heat="mixed", mode="context", limit=60)
+            kw = dict(rating=rating, heat="mixed", mode="context", limit=60, v9_rank=False, v9_cont_cal=False)
+            if picked_rating:
+                kw["picked_rating"] = picked_rating
+            res = tc.complete(ts, **kw)
             return {tc._norm(i["tag"]): i["prob"] for i in res["items"]}
         on, cast_p = odds(tags), odds([t for t in tags if t == "1girl"])
         return {t for t, p in on.items() if p > 2 * cast_p.get(t, 0.0)}
@@ -698,7 +701,7 @@ def run_eval(
         # 指定場景的複合主題（keep_scene）：tag_completer 照 V7.1 切題排序，不套連抽避重，跟有效策略題分開報。
         norm_p = {tc._norm(t) for t in q_tags}
         is_ks = bool(plan_cfg.keep_scene(norm_p, meta["by_tag"], rname, "context", "base"))
-        near = near_set(q_tags, rname)
+        near = near_set(q_tags, rname, top.get("picked_rating"))
 
         prev10: list[set[str]] = []
         scene_hist = []
@@ -918,6 +921,7 @@ def main():
     ap.add_argument("--topic-rounds", type=int, default=12)
     ap.add_argument("--s1-json", type=str, default="", help="Optional JSON dict of S1 experiment flags passed to complete()")
     ap.add_argument("--seed-offset", type=int, default=0, help="Noise check only: shift every seed by N (frozen runs use 0)")
+    ap.add_argument("--multi-seed", type=str, default="", help="Comma-separated seed offsets (e.g. 0,1000,2000) to run & aggregate mean±std")
     ap.add_argument("--model-path", type=Path, default=None, help="Optional model .npz path (e.g. data/v8_models/tag_completer_v8a.npz)")
     args = ap.parse_args()
 
@@ -925,16 +929,71 @@ def main():
         build_s0_data()
     if args.eval:
         s1_opts = json.loads(args.s1_json) if args.s1_json else None
-        run_eval(
-            args.eval,
-            rounds=args.rounds,
-            n_seeds_long=args.seeds_long,
-            n_hands_pr=args.hands_pr,
-            topic_rounds=args.topic_rounds,
-            s1_opts=s1_opts,
-            seed_offset=args.seed_offset,
-            model_path=args.model_path,
-        )
+        if args.multi_seed:
+            offsets = [int(x.strip()) for x in args.multi_seed.split(",") if x.strip()]
+            reps = []
+            for off in offsets:
+                rname = f"{args.eval}_s{off}"
+                reps.append(
+                    run_eval(
+                        rname,
+                        rounds=args.rounds,
+                        n_seeds_long=args.seeds_long,
+                        n_hands_pr=args.hands_pr,
+                        topic_rounds=args.topic_rounds,
+                        s1_opts=s1_opts,
+                        seed_offset=off,
+                        model_path=args.model_path,
+                    )
+                )
+            def _ms(vals):
+                return {"mean": round(float(np.mean(vals)), 4), "std": round(float(np.std(vals)), 4)}
+            long_modes = ("general", "sensitive", "questionable", "explicit", "free")
+            agg = {
+                "run_name": args.eval,
+                "seed_offsets": offsets,
+                "model_path": str(args.model_path or tag_completer.MODEL_PATH),
+                "s1_opts": s1_opts or {},
+                "macro": {k: _ms([r["set_pr"]["macro"][k] for r in reps]) for k in ("all_p", "all_r", "core_p", "core_r", "uniq_core")},
+                "by_rating": {
+                    rt: {k: _ms([r["set_pr"][rt][k] for r in reps]) for k in ("all_p", "core_p", "core_r", "uniq_core")}
+                    for rt in RATING_NAMES if rt in reps[0]["set_pr"]
+                },
+                "ov10_avg": _ms([float(np.mean([r["long_run_60"][m]["ov10_rate"] for m in long_modes])) for r in reps]),
+                "ov10_by_mode": {m: _ms([r["long_run_60"][m]["ov10_rate"] for r in reps]) for m in long_modes},
+                "topics": {
+                    "eff_topic": _ms([r["topics_17"]["effective_group"]["on_topic_rate"] for r in reps]),
+                    "eff_ov35": _ms([r["topics_17"]["effective_group"]["avg_ov35_rate"] for r in reps]),
+                    "eff_uniqC": _ms([r["topics_17"]["effective_group"]["avg_uniq_core"] for r in reps]),
+                    "ks_topic": _ms([r["topics_17"]["keep_scene_group"]["on_topic_rate"] for r in reps]),
+                    "ks_uniqC": _ms([r["topics_17"]["keep_scene_group"]["avg_uniq_core"] for r in reps]),
+                },
+                "leakage": {
+                    "exp_flash_sex": _ms([r["leakage"]["explicit_flash_sex_leak_hand_rate"] for r in reps]),
+                    "c_gen": _ms([r["leakage"]["scheme_c_general_boundary_hand_rate"] for r in reps]),
+                    "c_sen": _ms([r["leakage"]["scheme_c_sensitive_boundary_hand_rate"] for r in reps]),
+                },
+            }
+            out_agg = OUT_DIR / f"{args.eval}_multiseed.json"
+            out_agg.write_text(json.dumps(agg, ensure_ascii=False, indent=2), encoding="utf-8")
+            m = agg["macro"]
+            print(f"\n=== [{args.eval}] {len(offsets)}-SEED MEAN ± STD -> {out_agg} ===")
+            print(f"  Macro   : All P/R={m['all_p']['mean']:.4f}±{m['all_p']['std']:.4f}/{m['all_r']['mean']:.4f} | Core P/R={m['core_p']['mean']:.4f}±{m['core_p']['std']:.4f}/{m['core_r']['mean']:.4f} | uniqCore={m['uniq_core']['mean']:.1f}±{m['uniq_core']['std']:.1f}")
+            print(f"  Ratings : " + " | ".join(f"{rt[0]}={agg['by_rating'][rt]['core_p']['mean']:.4f}" for rt in RATING_NAMES))
+            print(f"  ov10    : avg={agg['ov10_avg']['mean']*100:.2f}%±{agg['ov10_avg']['std']*100:.2f}% | " + " ".join(f"{k[0]}={agg['ov10_by_mode'][k]['mean']*100:.1f}%" for k in long_modes))
+            print(f"  Topics  : eff={agg['topics']['eff_topic']['mean']*100:.1f}%±{agg['topics']['eff_topic']['std']*100:.1f}% (uC={agg['topics']['eff_uniqC']['mean']:.1f}) | ks={agg['topics']['ks_topic']['mean']*100:.1f}% (uC={agg['topics']['ks_uniqC']['mean']:.1f})")
+            print(f"  Leakage : exp+f={agg['leakage']['exp_flash_sex']['mean']*100:.1f}% | C_gen={agg['leakage']['c_gen']['mean']*100:.1f}%±{agg['leakage']['c_gen']['std']*100:.1f}% | C_sen={agg['leakage']['c_sen']['mean']*100:.1f}%")
+        else:
+            run_eval(
+                args.eval,
+                rounds=args.rounds,
+                n_seeds_long=args.seeds_long,
+                n_hands_pr=args.hands_pr,
+                topic_rounds=args.topic_rounds,
+                s1_opts=s1_opts,
+                seed_offset=args.seed_offset,
+                model_path=args.model_path,
+            )
     if not args.build_s0_data and not args.eval:
         ap.print_help()
 
