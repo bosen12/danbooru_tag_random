@@ -1934,8 +1934,10 @@ const ALBUM_FIXTURE = [
           decks6c.includes("export const FIRST_WAIT = 80;") && decks6c.includes("if (cache !== null) return showDecks(opts);") &&
             decks6c.includes("Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, FIRST_WAIT))])") &&
             decks6c.includes("initialLoad = (first || loadDecks({ strict: true })).then("));
-        ok("新裝置第一次開：伺服器的偏好卡牌晚到、自己沒開關過托盤，就跟下次開頁一樣打開（不再第一次收著、第二次才開）",
-          hand6c.includes("if (wasEmpty && tags.length && !open && startOpen == null && read(openKey, null) === null) return setOpen(true);"));
+        ok("新裝置第一次開：伺服器的偏好卡牌晚到、自己沒開關過托盤，就跟下次開頁一樣打開（不再第一次收著、第二次才開）；手機第一次都先收著，不蓋住起手組",
+          hand6c.includes("if (wasEmpty && tags.length && !open && startOpen == null && roomy() && read(openKey, null) === null) return setOpen(true);") && hand6c.includes("read(openKey, startOpen ?? (tags.length > 0 && roomy()))"));
+        ok("拖牌停在浮著的落點上（托盤、廢字簍、群組膠囊）：整頁不跟著捲；離開還在畫面邊緣才捲",
+          /if \(state\.overFloats\) return false;\r?\n\s*const doc = document\.scrollingElement/.test(readFileSync(join(ROOT, "web6/drag.js"), "utf8")));
         // 2026-12-04：偏好卡牌的群組（托盤上方的膠囊）。
         const fg6 = readFileSync(join(ROOT, "web6/fav-groups.js"), "utf8");
         const hg6 = readFileSync(join(ROOT, "web6/hand-groups.js"), "utf8");
@@ -2121,7 +2123,7 @@ const ALBUM_FIXTURE = [
             readFileSync(join(ROOT, "web6/prerender.js"), "utf8").includes("const near = [...[here - 1, here + 1].filter((i) => ROOMS[i]).map((i) => ROOMS[i]), ...also];"));
         ok("效能：web6 的 CSS 不拿 body／html 當 :has 的主體（有彈窗、浮動列出來改由 ui.js、app.js 標在 <html data-overlay／data-go-float>）",
           !/(^|[\s,}])(body|html|:root)(\[[^\]]*\]|\.[\w-]+)*:has\(/m.test(css6all.replace(/\/\*[\s\S]*?\*\//g, "")) &&
-            css6all.includes("html[data-overlay] .toast.toast {") && css6all.includes("html[data-go-float] .wall-busy {") &&
+            css6all.includes('.toast.toast[data-at="top"] {') && ui6o.includes("placeToast(t, toastPlace());") && css6all.includes("html[data-go-float] .wall-busy {") &&
             ui6o.includes('document.documentElement.toggleAttribute("data-overlay", !!document.querySelector("body > .overlay"))') &&
             app6o.includes('document.documentElement.toggleAttribute("data-go-float", show);'));
       }
@@ -2399,7 +2401,7 @@ const ALBUM_FIXTURE = [
               readFileSync(join(ROOT, d, "app.js"), "utf8").includes("favButton(shot, { zh, persist: () => S.saveShots(shots) })") &&
               readFileSync(join(ROOT, d, "fuse.js"), "utf8").includes("favButton(p, { zh, persist: savePrints") &&
               readFileSync(join(ROOT, d, "store.js"), "utf8").includes("albumId: s.albumId || null,") &&
-              album.includes('S.handOffPool(tags, "album", ') && album.includes("再按一次：連存的圖一起刪") && album.includes("const visible = (w) =>");
+              album.includes('S.handOffPool(tags, "album", ') && /再按一次：(連存的圖一起刪|圖也刪掉)/.test(album) && album.includes("const visible = (w) =>");
           }));
       ok("貼上提示詞變成牌：詞庫有的變牌、詞庫沒有的只列出來（不另外記）、禁用字不收；墨池（貼上鈕、Ctrl+V）、疊印台、卡盒都從牌組面板進得去（web6、web7）",
         ["paste-prompt.js", "english-names.js"].every((f) => readFileSync(join(ROOT, "web6", f), "utf8") === readFileSync(join(ROOT, "web7", f), "utf8")) &&
@@ -2447,6 +2449,8 @@ const ALBUM_FIXTURE = [
           ['\n      ["X", "跳過正在畫的那張，後面的照印"],', ""],
           // 2026-10-27 web6 的卡冊：卡盒改成偏好卡牌（web7 照舊）。
           ['["B", "打開、收起偏好卡牌"]', '["B", "打開、收起卡盒"]'],
+          // 2027-01-01 web6 的滾輪只在牌右下角的份量上才調（2026-11-20 起），說明照實寫。
+          ['滑鼠指著牌右下角的份量再滾：', '滑鼠停在牌上一下再滾：'],
           // 2026-12-06 web6 的解析池沒有找牌的框，「/」不列（web7 沒有解析池）。
           ['  // 解析池沒有找牌的框，按 / 什麼都不會發生：那一行不列。\n  const common = room === "parse" ? COMMON.filter(([k]) => k !== "/") : COMMON;\n  const groups = [...(ROOMS[room] || []), ["每一頁", common]];', '  const groups = [...(ROOMS[room] || []), ["每一頁", COMMON]];'],
         ].reduce((text, [a, b]) => text.replace(a, b), readFileSync(join(ROOT, "web6/keys-help.js"), "utf8").replace(/\r\n/g, "\n")) === readFileSync(join(ROOT, "web7/keys-help.js"), "utf8").replace(/\r\n/g, "\n") &&
